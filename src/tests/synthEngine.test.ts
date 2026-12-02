@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   midiToFreq,
+  midiToAbsoluteNoteName,
+  formatChordNoteNames,
+  groupChordLogEntries,
   setSynthPreset,
   getSynthPreset,
   playEvents,
@@ -163,5 +166,29 @@ describe("Procedural Web Audio Synth Engine", () => {
     expect(getSampleUrl("guitar", "A3.mp3").endsWith("samples/guitar/A3.mp3")).toBe(true);
     expect(getSampleUrl("strings", "C5.mp3").endsWith("samples/strings/C5.mp3")).toBe(true);
     expect(getSampleUrl("electric_piano", "D4.mp3").endsWith("samples/electric_piano/D4.mp3")).toBe(true);
+  });
+
+  it("formats absolute chord pitch names and clusters strummed/arpeggiated chord logs", () => {
+    expect(midiToAbsoluteNoteName(60)).toBe("C4");
+    expect(midiToAbsoluteNoteName(45)).toBe("A2");
+    expect(midiToAbsoluteNoteName(58)).toBe("Bb3");
+
+    expect(formatChordNoteNames([64, 48, 67, 60, 60])).toBe("C3 C4 E4 G4");
+
+    const grouped = groupChordLogEntries(
+      [
+        { time: 0.0, notes: [48] },
+        { time: 0.03, notes: [60] },
+        { time: 0.06, notes: [64] },
+        { time: 0.09, notes: [67] },
+        // Single-note melody steps spaced 0.42s apart should NOT be logged as chords
+        { time: 1.0, notes: [60] },
+        { time: 1.42, notes: [62] },
+      ],
+      0.16
+    );
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0]!.time).toBe(0);
+    expect(grouped[0]!.notes).toEqual([48, 60, 64, 67]);
   });
 });

@@ -12,6 +12,7 @@ import {
   EarExerciseCategory,
   EarExerciseKind,
   buildScaleReferenceNotes,
+  degreeToMidi,
   generateEarExercise,
   gradeDegreeSequence,
 } from "../../core/earTraining/index";
@@ -185,6 +186,16 @@ export function EarStudioPage({
     if (!exercise) return;
     await playNotesWithOptions(buildScaleReferenceNotes(exercise.key));
   }, [exercise, playNotesWithOptions]);
+
+  const handleAuditionDegree = useCallback(
+    (deg: string) => {
+      if (!exercise || !submitted) return;
+      const octave = exercise.kind === "bass_line" ? 3 : 4;
+      const midi = degreeToMidi(deg, exercise.key, octave);
+      void toneEngine.playChord([midi], 0.9, presetId, 0.78);
+    },
+    [exercise, presetId, submitted]
+  );
 
   const handleStop = useCallback(() => {
     clearTimer();
@@ -586,6 +597,7 @@ export function EarStudioPage({
                   }
                   disabled={submitted}
                   onSelectDegree={handleSelectDegree}
+                  onAuditionDegree={submitted ? handleAuditionDegree : undefined}
                   onBackspace={handleUndoDegree}
                   onSubmitShortcut={canSubmit ? handleSubmit : undefined}
                 />

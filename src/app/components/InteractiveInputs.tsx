@@ -26,6 +26,7 @@ interface SolfegePadProps {
   selectedSingle?: string | null;
   disabled?: boolean;
   onSelectDegree: (deg: string) => void;
+  onAuditionDegree?: (deg: string) => void;
   onBackspace?: () => void;
   onSubmitShortcut?: () => void;
 }
@@ -35,14 +36,26 @@ export function SolfegePad({
   selectedSingle,
   disabled,
   onSelectDegree,
+  onAuditionDegree,
   onBackspace,
   onSubmitShortcut,
 }: SolfegePadProps) {
+  const isAuditionMode = Boolean(disabled && onAuditionDegree);
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (disabled) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+
+      if (disabled) {
+        if (onAuditionDegree && e.key >= "1" && e.key <= "7") {
+          if (availableDegrees.includes(e.key)) {
+            e.preventDefault();
+            onAuditionDegree(e.key);
+          }
+        }
+        return;
+      }
 
       if (e.key >= "1" && e.key <= "7") {
         if (availableDegrees.includes(e.key)) {
@@ -59,7 +72,7 @@ export function SolfegePad({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [availableDegrees, disabled, onSelectDegree, onBackspace, onSubmitShortcut]);
+  }, [availableDegrees, disabled, onAuditionDegree, onSelectDegree, onBackspace, onSubmitShortcut]);
 
   const chromaticDegrees = availableDegrees.filter(
     (d) => !DIATONIC_SOLFEGE.some((s) => s.deg === d)
@@ -70,13 +83,14 @@ export function SolfegePad({
       <div className="solfege-row">
         {DIATONIC_SOLFEGE.map(({ deg, solfege }) => {
           const active = selectedSingle === deg;
+          const isAvailable = availableDegrees.includes(deg);
           return (
             <button
               key={deg}
               type="button"
-              disabled={disabled || !availableDegrees.includes(deg)}
+              disabled={isAuditionMode ? !isAvailable : disabled || !isAvailable}
               className={`solfege-btn ${active ? "selected" : ""}`}
-              onClick={() => onSelectDegree(deg)}
+              onClick={() => (isAuditionMode ? onAuditionDegree!(deg) : onSelectDegree(deg))}
             >
               <span className="solfege-deg">{deg}</span>
               <span className="solfege-name">{solfege}</span>
@@ -92,9 +106,9 @@ export function SolfegePad({
               <button
                 key={deg}
                 type="button"
-                disabled={disabled}
+                disabled={isAuditionMode ? false : disabled}
                 className={`solfege-btn chromatic ${active ? "selected" : ""}`}
-                onClick={() => onSelectDegree(deg)}
+                onClick={() => (isAuditionMode ? onAuditionDegree!(deg) : onSelectDegree(deg))}
               >
                 <span className="solfege-deg">{deg}</span>
                 <span className="solfege-name">{CHROMATIC_LABELS[deg] ?? deg}</span>
@@ -103,7 +117,11 @@ export function SolfegePad({
           })}
         </div>
       )}
-      <div className="solfege-hint">提示：可使用键盘 1–7、退格键 (Backspace)、回车键 (Enter) 快捷作答</div>
+      <div className="solfege-hint">
+        {isAuditionMode
+          ? "提示：已作答，点击任意音级（或按键盘 1–7）可试听对应音符"
+          : "提示：可使用键盘 1–7、退格键 (Backspace)、回车键 (Enter) 快捷作答"}
+      </div>
     </div>
   );
 }

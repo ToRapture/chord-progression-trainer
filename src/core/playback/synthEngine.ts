@@ -1,3 +1,4 @@
+import * as Tonal from "tonal";
 import { InstrumentEvent, InstrumentPresetId } from "../instruments/types";
 import { midiToFreq, renderInstrumentNote } from "./pcmInstruments";
 import {
@@ -9,6 +10,39 @@ import {
 } from "./sampleEngine";
 
 export { midiToFreq };
+
+export function midiToAbsoluteNoteName(midi: number): string {
+  const rounded = Math.round(midi);
+  return Tonal.Note.fromMidi(rounded) || `MIDI${rounded}`;
+}
+
+export function formatChordNoteNames(notes: number[]): string {
+  const uniqueSorted = [...new Set(notes.map((n) => Math.round(n)))].sort((a, b) => a - b);
+  return uniqueSorted.map(midiToAbsoluteNoteName).join(" ");
+}
+
+export function groupChordLogEntries(
+  items: { time: number; notes: number[] }[],
+  clusterSec: number
+): { time: number; notes: number[] }[] {
+  if (items.length === 0) return [];
+  const sorted = [...items].sort((a, b) => a.time - b.time);
+  const groups: { time: number; lastTime: number; notes: number[] }[] = [];
+
+  for (const item of sorted) {
+    const last = groups[groups.length - 1];
+    if (last && item.time - last.lastTime <= clusterSec) {
+      last.notes.push(...item.notes);
+      last.lastTime = item.time;
+    } else {
+      groups.push({ time: item.time, lastTime: item.time, notes: [...item.notes] });
+    }
+  }
+
+  return groups
+    .map((g) => ({ time: g.time, notes: [...new Set(g.notes.map((n) => Math.round(n)))].sort((a, b) => a - b) }))
+    .filter((g) => g.notes.length >= 2);
+}
 
 export interface ScheduledNote {
   midi: number;
@@ -346,6 +380,27 @@ function triggerBufferedVoice(
   }
 }
 
+function scheduleChordConsoleLogs(
+  ctx: AudioContext,
+  groups: { time: number; notes: number[] }[],
+  baseNow: number
+): void {
+  for (const group of groups) {
+    const label = formatChordNoteNames(group.notes);
+    if (!label) continue;
+    const delayMs = Math.max(0, (baseNow + group.time - ctx.currentTime) * 1000);
+    if (delayMs <= 25) {
+      console.log("[Chord]", label);
+    } else {
+      const timer = setTimeout(() => {
+        console.log("[Chord]", label);
+        scheduledTimers.delete(timer);
+      }, delayMs);
+      scheduledTimers.add(timer);
+    }
+  }
+}
+
 export async function playEvents(
   events: InstrumentEvent[],
   presetId?: InstrumentPresetId
@@ -361,6 +416,12 @@ export async function playEvents(
 
   stopActiveVoicesOnly();
   const baseNow = ctx.currentTime + 0.02;
+  const chordGroups = groupChordLogEntries(
+    events.map((e) => ({ time: e.time, notes: e.notes })),
+    0.16
+  );
+  scheduleChordConsoleLogs(ctx, chordGroups, baseNow);
+
   for (const event of events) {
     const preset = presetId ?? event.instrument ?? currentPreset;
     const count = Math.max(1, event.notes.length);
@@ -397,6 +458,9 @@ export async function playChord(
 
   stopActiveVoicesOnly();
   const baseNow = ctx.currentTime + 0.02;
+  if (new Set(notes.map((n) => Math.round(n))).size >= 2) {
+    console.log("[Chord]", formatChordNoteNames(notes));
+  }
   const polyScale = 1 / Math.sqrt(Math.max(1, notes.length));
   for (const midi of notes) {
     triggerBufferedVoice(
@@ -437,16 +501,22 @@ export async function playScheduledNotes(
   stopActiveVoicesOnly();
   const baseNow = ctx.currentTime + 0.02;
 
+  const activeLogItems: { time: number; notes: number[] }[] = [];
   for (const note of notes) {
     if (muted && note.track && muted.has(note.track)) {
       continue;
     }
     const preset = note.preset ?? currentPreset;
-    const time = baseNow + note.time / speed;
+    const relTime = note.time / speed;
+    const time = baseNow + relTime;
     const duration = Math.max(0.08, note.duration / speed);
     const vel = note.velocity ?? 0.72;
+    activeLogItems.push({ time: relTime, notes: [note.midi] });
     triggerBufferedVoice(ctx, preset, note.midi, time, duration, vel, activeVoices, false);
   }
+
+  const chordGroups = groupChordLogEntries(activeLogItems, 0.08 / speed);
+  scheduleChordConsoleLogs(ctx, chordGroups, baseNow);
 }
 
 export async function startDrone(notes: number[], gain = 0.28): Promise<void> {
