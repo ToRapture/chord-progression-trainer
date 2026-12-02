@@ -104,9 +104,9 @@ describe("Procedural Web Audio Synth Engine", () => {
   it("identifies sampled vs procedural presets", () => {
     expect(isSampledPreset("piano")).toBe(true);
     expect(isSampledPreset("guitar")).toBe(true);
-    expect(isSampledPreset("strings")).toBe(false);
+    expect(isSampledPreset("strings")).toBe(true);
+    expect(isSampledPreset("electric_piano")).toBe(true);
     expect(isSampledPreset("pad")).toBe(false);
-    expect(isSampledPreset("electric_piano")).toBe(false);
   });
 
   it("maps target MIDI notes to nearest bundled samples with exact pitch-shift ratio", () => {
@@ -120,6 +120,16 @@ describe("Procedural Web Audio Synth Engine", () => {
     expect(exactGuitar.file).toBe("E4.mp3");
     expect(exactGuitar.playbackRate).toBe(1);
 
+    const exactStrings = findNearestSample("strings", 72);
+    expect(exactStrings.midi).toBe(72);
+    expect(exactStrings.file).toBe("C5.mp3");
+    expect(exactStrings.playbackRate).toBe(1);
+
+    const exactEp = findNearestSample("electric_piano", 62);
+    expect(exactEp.midi).toBe(62);
+    expect(exactEp.file).toBe("D4.mp3");
+    expect(exactEp.playbackRate).toBe(1);
+
     for (let midi = 33; midi <= 84; midi++) {
       const m = findNearestSample("piano", midi);
       expect(Math.abs(midi - m.midi)).toBeLessThanOrEqual(2);
@@ -132,7 +142,21 @@ describe("Procedural Web Audio Synth Engine", () => {
       expect(m.playbackRate).toBeCloseTo(Math.pow(2, (midi - m.midi) / 12), 6);
     }
 
+    for (let midi = 36; midi <= 86; midi++) {
+      const m = findNearestSample("strings", midi);
+      expect(Math.abs(midi - m.midi)).toBeLessThanOrEqual(2);
+      expect(m.playbackRate).toBeCloseTo(Math.pow(2, (midi - m.midi) / 12), 6);
+    }
+
+    for (let midi = 35; midi <= 86; midi++) {
+      const m = findNearestSample("electric_piano", midi);
+      expect(Math.abs(midi - m.midi)).toBeLessThanOrEqual(3);
+      expect(m.playbackRate).toBeCloseTo(Math.pow(2, (midi - m.midi) / 12), 6);
+    }
+
     expect(getSampleUrl("piano", "C4.mp3").endsWith("samples/piano/C4.mp3")).toBe(true);
     expect(getSampleUrl("guitar", "E3.mp3").endsWith("samples/guitar/E3.mp3")).toBe(true);
+    expect(getSampleUrl("strings", "C5.mp3").endsWith("samples/strings/C5.mp3")).toBe(true);
+    expect(getSampleUrl("electric_piano", "D4.mp3").endsWith("samples/electric_piano/D4.mp3")).toBe(true);
   });
 });

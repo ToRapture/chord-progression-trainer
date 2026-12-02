@@ -208,6 +208,8 @@ async function ensurePresetsLoaded(
 function getWetScale(preset: InstrumentPresetId): number {
   if (preset === "piano") return 0.42;
   if (preset === "guitar") return 0.72;
+  if (preset === "strings") return 0.62;
+  if (preset === "electric_piano") return 0.55;
   return 1.0;
 }
 
@@ -275,31 +277,39 @@ function triggerBufferedVoice(
     effectiveDur = buf.duration;
   }
 
-  const presetGainScale = preset === "piano" ? 0.92 : preset === "guitar" ? 0.9 : 1.0;
+  const presetGainScale =
+    preset === "piano"
+      ? 0.92
+      : preset === "guitar" || preset === "electric_piano"
+      ? 0.9
+      : preset === "strings"
+      ? 0.88
+      : 1.0;
   const gainPeak = clamp(velocity, 0.08, 1) * presetGainScale;
   const pan = clamp((midi - 60) / 38, -0.45, 0.45);
+  const attackSec = preset === "strings" && !loopDrone ? 0.025 : 0.003;
   const release =
-    preset === "strings" || preset === "pad"
+    preset === "strings"
+      ? 0.42
+      : preset === "pad"
       ? 0.36
       : preset === "guitar"
       ? 0.28
-      : preset === "piano"
-      ? 0.24
-      : 0.2;
+      : 0.24;
 
   const holdEnd = startTime + Math.max(0.05, duration);
   const endTime = Math.min(startTime + effectiveDur, holdEnd + release);
 
   const voiceGain = ctx.createGain();
   voiceGain.gain.setValueAtTime(0.0001, startTime);
-  voiceGain.gain.linearRampToValueAtTime(gainPeak, startTime + 0.003);
+  voiceGain.gain.linearRampToValueAtTime(gainPeak, startTime + attackSec);
 
   if (loopDrone) {
     src.loop = true;
     src.loopStart = 1.0;
     src.loopEnd = Math.min(4.2, effectiveDur - 0.2);
   } else {
-    const releaseStart = Math.max(startTime + 0.004, Math.min(holdEnd, endTime - 0.015));
+    const releaseStart = Math.max(startTime + attackSec + 0.002, Math.min(holdEnd, endTime - 0.015));
     voiceGain.gain.setValueAtTime(gainPeak, releaseStart);
     voiceGain.gain.exponentialRampToValueAtTime(0.0001, endTime);
   }

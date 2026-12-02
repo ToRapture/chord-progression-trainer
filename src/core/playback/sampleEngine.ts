@@ -1,6 +1,6 @@
 import { InstrumentPresetId } from "../instruments/types";
 
-export type SampledPresetId = "piano" | "guitar";
+export type SampledPresetId = "piano" | "guitar" | "strings" | "electric_piano";
 
 export interface SampleEntry {
   midi: number;
@@ -49,10 +49,47 @@ export const SAMPLE_MANIFESTS: Record<SampledPresetId, readonly SampleEntry[]> =
     { midi: 72, file: "C5.mp3" },
     { midi: 74, file: "D5.mp3" },
   ],
+  strings: [
+    { midi: 36, file: "C2.mp3" },
+    { midi: 40, file: "E2.mp3" },
+    { midi: 43, file: "G2.mp3" },
+    { midi: 47, file: "B2.mp3" },
+    { midi: 50, file: "D3.mp3" },
+    { midi: 53, file: "F3.mp3" },
+    { midi: 55, file: "G3.mp3" },
+    { midi: 59, file: "B3.mp3" },
+    { midi: 62, file: "D4.mp3" },
+    { midi: 65, file: "F4.mp3" },
+    { midi: 69, file: "A4.mp3" },
+    { midi: 72, file: "C5.mp3" },
+    { midi: 76, file: "E5.mp3" },
+    { midi: 79, file: "G5.mp3" },
+    { midi: 83, file: "B5.mp3" },
+    { midi: 86, file: "D6.mp3" },
+  ],
+  electric_piano: [
+    { midi: 35, file: "B1.mp3" },
+    { midi: 40, file: "E2.mp3" },
+    { midi: 45, file: "A2.mp3" },
+    { midi: 50, file: "D3.mp3" },
+    { midi: 55, file: "G3.mp3" },
+    { midi: 59, file: "B3.mp3" },
+    { midi: 62, file: "D4.mp3" },
+    { midi: 65, file: "F4.mp3" },
+    { midi: 71, file: "B4.mp3" },
+    { midi: 76, file: "E5.mp3" },
+    { midi: 81, file: "A5.mp3" },
+    { midi: 86, file: "D6.mp3" },
+  ],
 };
 
 export function isSampledPreset(preset: InstrumentPresetId): preset is SampledPresetId {
-  return preset === "piano" || preset === "guitar";
+  return (
+    preset === "piano" ||
+    preset === "guitar" ||
+    preset === "strings" ||
+    preset === "electric_piano"
+  );
 }
 
 export function findNearestSample(
