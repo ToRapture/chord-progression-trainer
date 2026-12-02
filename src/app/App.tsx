@@ -26,14 +26,14 @@ import {
 const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
 type Tab = "trainer" | "library" | "debug";
-type SoundEngine = "sampler" | "midi";
+type SoundEngine = "synth" | "midi";
 
 export function App() {
   const [tab, setTab] = useState<Tab>("trainer");
   const [key, setKey] = useState<MusicalKey>(SUPPORTED_KEYS[0]!);
   const [mode, setMode] = useState<Mode>("major");
   const [exerciseType, setExerciseType] = useState<ExerciseType>("identify_progression");
-  const [presetId] = useState<InstrumentPresetId>("piano");
+  const [presetId, setPresetId] = useState<InstrumentPresetId>("piano");
   const [progressionGroup, setProgressionGroup] = useState<string>("all");
   const [difficultyMin, setDifficultyMin] = useState(1);
   const [difficultyMax, setDifficultyMax] = useState(5);
@@ -42,7 +42,7 @@ export function App() {
   const [showRoman, setShowRoman] = useState(false);
   const [showChoices, setShowChoices] = useState(false);
   const [allowInversions, setAllowInversions] = useState(false);
-  const [soundEngine, setSoundEngine] = useState<SoundEngine>("sampler");
+  const [soundEngine, setSoundEngine] = useState<SoundEngine>("synth");
   const [midiOutputId, setMidiOutputId] = useState<string | null>(null);
   const [midiOutputs, setMidiOutputs] = useState<{ id: string; name: string }[]>([]);
   const [midiWarning, setMidiWarning] = useState<string | null>(null);
@@ -146,7 +146,7 @@ export function App() {
 
   const handlePlay = useCallback(async () => {
     if (!exercise || events.length === 0) return;
-    if (soundEngine === "sampler") {
+    if (soundEngine === "synth") {
       await toneEngine.initAudio();
       toneEngine.setTempo(tempo);
     }
@@ -182,7 +182,7 @@ export function App() {
   const handlePlayChoice = useCallback(async (choiceIndex: number) => {
     const data = choicesData[choiceIndex];
     if (!data || data.events.length === 0) return;
-    if (soundEngine === "sampler") {
+    if (soundEngine === "synth") {
       await toneEngine.initAudio();
       toneEngine.setTempo(tempo);
     }
@@ -298,6 +298,7 @@ export function App() {
             onModeChange={handleModeChange}
             onKeyChange={setKey}
             onExerciseTypeChange={setExerciseType}
+            onPresetIdChange={setPresetId}
             onProgressionGroupChange={setProgressionGroup}
             onDifficultyMinChange={(v) => {
               const next = applyDifficultyMinChange(v, difficultyMax);
@@ -372,6 +373,7 @@ interface TrainerPageProps {
   onModeChange: (mode: Mode) => void;
   onKeyChange: (key: MusicalKey) => void;
   onExerciseTypeChange: (type: ExerciseType) => void;
+  onPresetIdChange: (presetId: InstrumentPresetId) => void;
   onProgressionGroupChange: (group: string) => void;
   onDifficultyMinChange: (v: number) => void;
   onDifficultyMaxChange: (v: number) => void;
@@ -526,9 +528,15 @@ function TrainerPage(props: TrainerPageProps) {
           </div>
           <div className="control-group">
             <label>Instrument</label>
-            <span style={{ padding: "0.4rem 0.6rem", fontSize: "0.85rem", color: "var(--text-dim)" }}>
-              Piano
-            </span>
+            <select
+              value={props.presetId}
+              onChange={(e) => props.onPresetIdChange(e.target.value as InstrumentPresetId)}
+            >
+              <option value="piano">Acoustic Piano</option>
+              <option value="electric_piano">Electric Piano</option>
+              <option value="pad">Warm Pad</option>
+              <option value="guitar">Plucked Guitar</option>
+            </select>
           </div>
           <div className="control-group">
             <label>Sound Engine</label>
@@ -536,7 +544,7 @@ function TrainerPage(props: TrainerPageProps) {
               value={props.soundEngine}
               onChange={(e) => props.onSoundEngineChange(e.target.value as SoundEngine)}
             >
-              <option value="sampler">Sampler (Piano)</option>
+              <option value="synth">Web Audio Synth</option>
               <option value="midi">MIDI Output</option>
             </select>
           </div>
