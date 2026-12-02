@@ -51,7 +51,7 @@ function getAudioContextClass(): typeof AudioContext | null {
   return w.AudioContext ?? w.webkitAudioContext ?? null;
 }
 
-function buildImpulseResponse(ctx: AudioContext, durationSec = 0.95, decay = 3.8): AudioBuffer {
+function buildImpulseResponse(ctx: AudioContext, durationSec = 1.25, decay = 3.4): AudioBuffer {
   const sr = ctx.sampleRate;
   const length = Math.floor(sr * durationSec);
   const impulse = ctx.createBuffer(2, length, sr);
@@ -101,10 +101,10 @@ function ensureAudioGraph(): AudioContext | null {
     masterGain.gain.value = 0.92;
 
     dryGain = audioCtx.createGain();
-    dryGain.gain.value = 0.92;
+    dryGain.gain.value = 0.9;
 
     wetGain = audioCtx.createGain();
-    wetGain.gain.value = 0.11;
+    wetGain.gain.value = 0.16;
 
     reverbHPF = audioCtx.createBiquadFilter();
     reverbHPF.type = "highpass";
@@ -113,7 +113,7 @@ function ensureAudioGraph(): AudioContext | null {
 
     reverbLPF = audioCtx.createBiquadFilter();
     reverbLPF.type = "lowpass";
-    reverbLPF.frequency.value = 4500;
+    reverbLPF.frequency.value = 3600;
     reverbLPF.Q.value = 0.6;
 
     convolver = audioCtx.createConvolver();
@@ -219,7 +219,12 @@ function triggerBufferedVoice(
 
   const vel = clamp(velocity, 0.08, 1);
   const pan = clamp((midi - 60) / 38, -0.45, 0.45);
-  const release = preset === "strings" || preset === "pad" ? 0.22 : 0.14;
+  const release =
+    preset === "strings" || preset === "pad"
+      ? 0.36
+      : preset === "guitar"
+      ? 0.22
+      : 0.2;
   const endTime = startTime + Math.min(buf.duration, duration + release);
 
   const voiceGain = ctx.createGain();

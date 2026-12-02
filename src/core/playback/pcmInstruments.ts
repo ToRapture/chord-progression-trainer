@@ -131,29 +131,33 @@ function renderGrandPiano(
   // Measured grand piano inharmonicity coefficient B
   const B = 0.00006 * Math.pow(2, (midi - 36) / 12);
   const pitchFactor = clamp((84 - midi) / 48, 0.35, 1.5);
-  const rolloffExp = 1.24 + (1 - vel) * 0.35;
+  const rolloffExp = 1.38 + (1 - vel) * 0.4;
 
   const numPartials = Math.min(18, Math.floor(maxFreq / f0));
-  const attackSamples = Math.max(1, Math.floor(0.0022 * sampleRate));
+  const attackSamples = Math.max(1, Math.floor(0.0034 * sampleRate));
 
   for (let k = 1; k <= numPartials; k++) {
     const fk = f0 * k * Math.sqrt(1 + B * k * k);
     if (fk >= maxFreq) break;
 
     const strikeComb = 0.25 + 0.75 * Math.abs(Math.sin(k * Math.PI * 0.125));
+    const bodyBoost = k === 1 ? 1.15 : k === 2 ? 1.06 : 1.0;
     const amp =
-      (1 / Math.pow(k, rolloffExp)) * Math.exp(-k * 0.055) * strikeComb;
+      (1 / Math.pow(k, rolloffExp)) *
+      Math.exp(-k * 0.085) *
+      strikeComb *
+      bodyBoost;
 
-    const tauPrompt = Math.max(0.04, (0.26 * pitchFactor) / Math.pow(k, 1.15));
-    const tauAfter = Math.max(0.14, (3.4 * pitchFactor) / Math.pow(k, 1.38));
-    const promptWeight = k <= 2 ? 0.38 : 0.76;
+    const tauPrompt = Math.max(0.04, (0.27 * pitchFactor) / Math.pow(k, 1.22));
+    const tauAfter = Math.max(0.14, (3.4 * pitchFactor) / Math.pow(k, 1.42));
+    const promptWeight = k <= 2 ? 0.38 : 0.74;
     const afterWeight = 1 - promptWeight;
 
     const decay1 = Math.exp(-1 / (tauPrompt * sampleRate));
     const decay2 = Math.exp(-1 / (tauAfter * sampleRate));
 
-    // Tighter unison mistuning (±0.65 cents) so chords stay crystal-clear & focused
-    const detune = Math.pow(2, 0.65 / 1200);
+    // Balanced unison mistuning (±0.75 cents) for warm shimmer and chord clarity
+    const detune = Math.pow(2, 0.75 / 1200);
     const wA = (TWO_PI * fk * detune) / sampleRate;
     const wB = (TWO_PI * (fk / detune)) / sampleRate;
 
@@ -190,31 +194,32 @@ function renderGrandPiano(
     }
   }
 
-  // Clean acoustic felt-on-string transient (7ms felt click + 15ms wood body tap)
+  // Soft felt-hammer transient
   const rng = createRng(midi * 7919 + 17);
-  const knockLen = Math.min(nSamples, Math.floor(0.018 * sampleRate));
+  const knockLen = Math.min(nSamples, Math.floor(0.02 * sampleRate));
   const noiseBuf = new Float32Array(knockLen);
   for (let i = 0; i < knockLen; i++) {
     const t = i / sampleRate;
-    const env = Math.exp(-t / 0.0022) * (1 - Math.exp(-t / 0.0005));
+    const env = Math.exp(-t / 0.0032) * (1 - Math.exp(-t / 0.0008));
     noiseBuf[i] = rng() * env;
   }
-  applyBiquadInPlace(noiseBuf, sampleRate, "bandpass", 1800 + vel * 1000, 1.1);
+  applyBiquadInPlace(noiseBuf, sampleRate, "lowpass", 1100 + vel * 500, 0.7);
 
   let phase = 0;
   for (let i = 0; i < knockLen; i++) {
     const t = i / sampleRate;
-    const fKnock = 165 - (93 * t) / 0.018;
+    const fKnock = 140 - (78 * t) / 0.02;
     phase += (TWO_PI * fKnock) / sampleRate;
-    const wood = Math.sin(phase) * Math.exp(-t / 0.0045) * 0.05 * vel;
-    out[i] = out[i]! + noiseBuf[i]! * 0.075 * vel + wood;
+    const wood = Math.sin(phase) * Math.exp(-t / 0.0055) * 0.055 * vel;
+    out[i] = out[i]! + noiseBuf[i]! * 0.065 * vel + wood;
   }
 
-  // Studio Piano Anti-Mud EQ (open, transparent, defined)
-  applyBiquadInPlace(out, sampleRate, "highpass", 52, 0.7);
-  applyBiquadInPlace(out, sampleRate, "peaking", 280, 1.0, -2.2);
-  applyBiquadInPlace(out, sampleRate, "peaking", 2500, 0.9, 1.8);
-  applyBiquadInPlace(out, sampleRate, "lowpass", clamp(f0 * 12, 4600, 9200), 0.65);
+  // Balanced warm + clear Studio Grand Piano EQ
+  applyBiquadInPlace(out, sampleRate, "highpass", 48, 0.7);
+  applyBiquadInPlace(out, sampleRate, "peaking", 210, 0.8, 1.2);
+  applyBiquadInPlace(out, sampleRate, "peaking", 380, 1.2, -1.2);
+  applyBiquadInPlace(out, sampleRate, "peaking", 2200, 1.0, -1.2);
+  applyBiquadInPlace(out, sampleRate, "lowpass", clamp(f0 * 8.5, 3000, 5600), 0.65);
 
   const scale = 0.38 * vel;
   for (let i = 0; i < nSamples; i++) {
@@ -235,27 +240,27 @@ function renderKarplusGuitar(
   const f0 = midiToFreq(midi);
   const vel = clamp(velocity, 0.1, 1);
 
-  // Natural acoustic/clean guitar sustain T60 (3.2s - 5.8s)
-  const T60 = clamp(5.0 - (midi - 45) * 0.04, 3.2, 5.8);
+  // Natural acoustic/clean guitar sustain T60 (3.4s - 6.0s)
+  const T60 = clamp(5.2 - (midi - 45) * 0.045, 3.4, 6.0);
   const g = Math.pow(10, -3 / (T60 * f0));
 
-  // Crisp yet warm string damping (0.10..0.22)
+  // Warm acoustic string damping (0.13..0.25)
   const totalDelay = sampleRate / f0;
-  const s = clamp(0.11 + (midi - 48) * 0.003, 0.1, 0.22);
+  const s = clamp(0.14 + (midi - 48) * 0.0035, 0.13, 0.25);
   const exactN = Math.max(2, totalDelay - s);
   const N = Math.floor(exactN);
   const delta = exactN - N;
   const allpassC = (1 - delta) / (1 + delta);
 
-  // Single smooth lowpass on pluck noise for crisp acoustic sparkle without harshness
+  // Smooth warm pluck noise
   const rng = createRng(midi * 4099 + 31);
   const rawNoise = new Float32Array(N);
-  const fadeSamples = Math.max(1, Math.floor(0.0018 * sampleRate));
+  const fadeSamples = Math.max(1, Math.floor(0.0022 * sampleRate));
   for (let i = 0; i < N; i++) {
     const fade = i < fadeSamples ? i / fadeSamples : 1;
     rawNoise[i] = rng() * fade;
   }
-  const pluckCutoff = clamp(2200 + vel * 1400, 2000, 3800);
+  const pluckCutoff = clamp(1750 + vel * 1000, 1600, 2800);
   applyBiquadInPlace(rawNoise, sampleRate, "lowpass", pluckCutoff, 0.7);
 
   const pickOffset = Math.max(1, Math.floor(N * 0.2));
@@ -302,14 +307,13 @@ function renderKarplusGuitar(
 
   for (let i = 0; i < nSamples; i++) {
     const att = i < attackFade ? i / attackFade : 1;
-    out[i] = (out[i]! + body1[i]! * 0.16 + body2[i]! * 0.12) * norm * att;
+    out[i] = (out[i]! + body1[i]! * 0.2 + body2[i]! * 0.14) * norm * att;
   }
 
-  // Studio Anti-Mud Guitar EQ
-  applyBiquadInPlace(out, sampleRate, "highpass", 72, 0.7);
-  applyBiquadInPlace(out, sampleRate, "peaking", 300, 1.0, -1.8);
-  applyBiquadInPlace(out, sampleRate, "peaking", 2900, 1.0, 1.5);
-  applyBiquadInPlace(out, sampleRate, "lowpass", 5400, 0.65);
+  // Balanced warm + clear Guitar EQ
+  applyBiquadInPlace(out, sampleRate, "highpass", 68, 0.7);
+  applyBiquadInPlace(out, sampleRate, "peaking", 360, 1.1, -1.0);
+  applyBiquadInPlace(out, sampleRate, "lowpass", 3600, 0.65);
 
   for (let i = 0; i < nSamples; i++) {
     out[i] = softLimit(out[i]!, 0.9);
@@ -328,11 +332,11 @@ function renderOrchestralStrings(
   const out = new Float32Array(nSamples);
   const f0 = midiToFreq(midi);
   const vel = clamp(velocity, 0.1, 1);
-  const maxFreq = Math.min(4400, sampleRate * 0.4);
+  const maxFreq = Math.min(3000, sampleRate * 0.4);
 
-  const voiceDetunes = [-9, -3, 3, 9];
+  const voiceDetunes = [-11, -3.5, 3.5, 11];
   const vibRates = [5.0, 5.2, 5.4, 5.1];
-  const numHarmonics = Math.min(12, Math.floor(maxFreq / f0));
+  const numHarmonics = Math.min(10, Math.floor(maxFreq / f0));
 
   for (let vIdx = 0; vIdx < voiceDetunes.length; vIdx++) {
     const detune = Math.pow(2, voiceDetunes[vIdx]! / 1200);
@@ -345,7 +349,7 @@ function renderOrchestralStrings(
     for (let k = 0; k < numHarmonics; k++) {
       const h = k + 1;
       phases[k] = (vIdx * 0.9 + h * 0.5) % TWO_PI;
-      amps[k] = (1 / Math.pow(h, 1.12)) * (h % 2 === 1 ? 1.0 : 0.78);
+      amps[k] = (1 / Math.pow(h, 1.15)) * (h % 2 === 1 ? 1.0 : 0.78);
     }
 
     const baseRadPerSample = (TWO_PI * vf0) / sampleRate;
@@ -355,7 +359,7 @@ function renderOrchestralStrings(
 
     for (let i = 0; i < nSamples; i++) {
       const vibRamp = i <= rampStart ? 0 : Math.min(1, (i - rampStart) / rampLen);
-      const vibCents = 6.5 * vibRamp * fastSin(vibRadPerSample * i + vibPhaseOffset);
+      const vibCents = 7.0 * vibRamp * fastSin(vibRadPerSample * i + vibPhaseOffset);
       const vibFactor = 1 + vibCents * 0.00057762;
       const baseInc = baseRadPerSample * vibFactor;
 
@@ -369,17 +373,18 @@ function renderOrchestralStrings(
     }
   }
 
-  // Bowed attack swell (0.20s)
-  const attackSamples = Math.max(1, Math.floor(0.2 * sampleRate));
+  // Bowed attack swell (0.24s)
+  const attackSamples = Math.max(1, Math.floor(0.24 * sampleRate));
   for (let i = 0; i < attackSamples && i < nSamples; i++) {
     const x = i / attackSamples;
     out[i] = out[i]! * (x * x * (3 - 2 * x));
   }
 
-  applyBiquadInPlace(out, sampleRate, "highpass", 70, 0.7);
-  applyBiquadInPlace(out, sampleRate, "peaking", 340, 1.0, -1.5);
-  applyBiquadInPlace(out, sampleRate, "peaking", 2800, 0.9, 1.2);
-  applyBiquadInPlace(out, sampleRate, "lowpass", 4400, 0.7);
+  // Authentic orchestral string body formants
+  applyBiquadInPlace(out, sampleRate, "highpass", 65, 0.7);
+  applyBiquadInPlace(out, sampleRate, "peaking", 260, 0.95, 2.2);
+  applyBiquadInPlace(out, sampleRate, "peaking", 1750, 1.2, -2.5);
+  applyBiquadInPlace(out, sampleRate, "lowpass", 2900, 0.7);
 
   const scale = 0.34 * vel;
   for (let i = 0; i < nSamples; i++) {
@@ -530,7 +535,7 @@ export function applyHallReverbStereo(
   leftIn: Float32Array,
   rightIn: Float32Array,
   sampleRate: number,
-  wet = 0.12
+  wet = 0.16
 ): [Float32Array, Float32Array] {
   const n = Math.min(leftIn.length, rightIn.length);
   const leftOut = new Float32Array(n);
@@ -559,9 +564,9 @@ export function applyHallReverbStereo(
   const apL = makeCombs(allpassLengths);
   const apR = makeCombs(allpassLengths);
 
-  const feedback = 0.68;
-  const damp = 0.22;
-  const dry = 1 - wet * 0.2;
+  const feedback = 0.74;
+  const damp = 0.28;
+  const dry = 1 - wet * 0.22;
 
   const processChannel = (
     dryInput: Float32Array,
