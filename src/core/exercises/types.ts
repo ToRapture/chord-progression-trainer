@@ -15,6 +15,7 @@ export interface ExerciseChoice {
   id: string;
   label: string;
   roman?: RomanNumeralSymbol[];
+  substitutedRoman?: RomanNumeralSymbol[];
   functions?: HarmonicFunction[];
   bassDegrees?: number[];
   isCorrect: boolean;
@@ -25,6 +26,8 @@ export interface Exercise {
   type: ExerciseType;
   key: MusicalKey;
   sourceProgression: ProgressionTemplate;
+  playedProgression?: RomanNumeralSymbol[];
+  replacementRoman?: RomanNumeralSymbol;
   renderedChords: ChordSymbol[];
   prompt: string;
   promptProgression?: (RomanNumeralSymbol | null)[];

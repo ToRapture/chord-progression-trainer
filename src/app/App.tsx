@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useEffect } from "react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { MusicalKey, Mode, RomanNumeralSymbol, ChordSymbol } from "../core/harmony/types";
 import { SUPPORTED_KEYS, keyLabel, keyId } from "../core/harmony/keys";
 import { ProgressionTemplate } from "../core/progressions/types";
@@ -11,8 +11,8 @@ import { voiceProgression } from "../core/voicing/chooseBestVoicing";
 import { getPreset } from "../core/voicing/presets";
 import { buildCommonChords } from "../core/voicing/commonChords";
 import { romanToChordSymbol } from "../core/harmony/roman";
-import { InstrumentEvent, InstrumentPresetId, Articulation } from "../core/instruments/types";
-import { scheduleVoicedChords } from "../core/playback/scheduler";
+import { InstrumentEvent, InstrumentPresetId } from "../core/instruments/types";
+import { scheduleByTexture, TextureStyle } from "../core/playback/scheduler";
 import * as toneEngine from "../core/playback/toneEngine";
 import * as midiEngine from "../core/playback/midiEngine";
 import { MAJOR_DIATONIC_ROMANS, MINOR_DIATONIC_ROMANS } from "../core/harmony/functionGroups";
@@ -35,6 +35,7 @@ export function App() {
   const [mode, setMode] = useState<Mode>("major");
   const [exerciseType, setExerciseType] = useState<ExerciseType>("identify_progression");
   const [presetId, setPresetId] = useState<InstrumentPresetId>("piano");
+  const [texture, setTexture] = useState<TextureStyle>("block");
   const [progressionGroup, setProgressionGroup] = useState<string>("all");
   const [difficultyMin, setDifficultyMin] = useState(1);
   const [difficultyMax, setDifficultyMax] = useState(5);
@@ -49,13 +50,17 @@ export function App() {
   const [midiWarning, setMidiWarning] = useState<string | null>(null);
 
   const [exercise, setExercise] = useState<Exercise | null>(null);
-  const [voicedChords, setVoicedChords] = useState<VoicedChord[]>([]);
-  const [events, setEvents] = useState<InstrumentEvent[]>([]);
   const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ correct: boolean; explanation: string } | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [playbackEvents, setPlaybackEvents] = useState<InstrumentEvent[]>([]);
-  const [choicesData, setChoicesData] = useState<{ chordSymbols: ChordSymbol[]; voicedChords: VoicedChord[]; events: InstrumentEvent[] }[]>([]);
+  const playTimerRef = useRef<number | null>(null);
+
+  const clearPlayTimer = useCallback(() => {
+    if (playTimerRef.current !== null) {
+      window.clearTimeout(playTimerRef.current);
+      playTimerRef.current = null;
+    }
+  }, []);
 
   const romanPool = mode === "major" ? MAJOR_DIATONIC_ROMANS : MINOR_DIATONIC_ROMANS;
   const [allowedRomans, setAllowedRomans] = useState<RomanNumeralSymbol[]>([...romanPool]);
@@ -88,23 +93,63 @@ export function App() {
 
   useEffect(() => {
     return () => {
+      clearPlayTimer();
       toneEngine.stop();
       midiEngine.stop();
     };
-  }, []);
+  }, [clearPlayTimer]);
 
   const currentKey = useMemo<MusicalKey>(
     () => ({ tonic: key.tonic, mode }),
     [key.tonic, mode]
   );
 
-  const allowedRomansStr = useMemo(() => allowedRomans.join(","), [allowedRomans]);
   const difficultyRange = useMemo<[number, number]>(
     () => [difficultyMin, difficultyMax],
     [difficultyMin, difficultyMax]
   );
 
+  const policy = useMemo(
+    () => getPreset(presetId, allowInversions),
+    [presetId, allowInversions]
+  );
+
+  const voicedChords = useMemo(() => {
+    if (!exercise) return [];
+    const playedRomans = exercise.playedProgression ?? exercise.sourceProgression.roman;
+    const actualSymbols = playedRomans.map((r) => romanToChordSymbol(r, exercise.key));
+    return voiceProgression(actualSymbols, playedRomans, policy);
+  }, [exercise, policy]);
+
+  const originalEvents = useMemo(() => {
+    if (!exercise) return [];
+    const origRomans = exercise.sourceProgression.roman;
+    const origSymbols = origRomans.map((r) => romanToChordSymbol(r, exercise.key));
+    const origVoiced = voiceProgression(origSymbols, origRomans, policy);
+    return scheduleByTexture(origVoiced, { tempo, beatsPerChord: 4 }, presetId, texture);
+  }, [exercise, policy, tempo, presetId, texture]);
+
+  const events = useMemo(() => {
+    if (voicedChords.length === 0) return [];
+    return scheduleByTexture(voicedChords, { tempo, beatsPerChord: 4 }, presetId, texture);
+  }, [voicedChords, tempo, presetId, texture]);
+
+  const choicesData = useMemo(() => {
+    if (!exercise) return [];
+    return exercise.choices.map((choice) => {
+      const romansToPlay = choice.substitutedRoman ?? choice.roman ?? [];
+      if (romansToPlay.length === 0) {
+        return { chordSymbols: [], voicedChords: [], events: [] };
+      }
+      const chSymbols = romansToPlay.map((r) => romanToChordSymbol(r, exercise.key));
+      const chVoiced = voiceProgression(chSymbols, romansToPlay, policy);
+      const chEvents = scheduleByTexture(chVoiced, { tempo, beatsPerChord: 4 }, presetId, texture);
+      return { chordSymbols: chSymbols, voicedChords: chVoiced, events: chEvents };
+    });
+  }, [exercise, policy, tempo, presetId, texture]);
+
   const handleGenerateExercise = useCallback(() => {
+    clearPlayTimer();
     setFeedback(null);
     setSelectedChoiceId(null);
     (soundEngine === "midi" ? midiEngine : toneEngine).stop();
@@ -121,55 +166,48 @@ export function App() {
 
     const ex = generateExercise(options);
     setExercise(ex);
+  }, [clearPlayTimer, currentKey, allowedRomans, exerciseType, difficultyRange, choiceCount, progressionGroup, soundEngine]);
 
-    const symbols = ex.renderedChords.map((c, i) => c === "?" ? ex.sourceProgression.roman[i] ?? "I" : c);
-    const actualSymbols = ex.sourceProgression.roman.map((r) => romanToChordSymbol(r, currentKey));
-    const romans = ex.sourceProgression.roman;
-
-    const policy = getPreset(presetId, allowInversions);
-    const phrasing = voiceProgression(actualSymbols, romans, policy);
-    setVoicedChords(phrasing);
-
-    const scheduled = scheduleVoicedChords(phrasing, { tempo, beatsPerChord: 4 }, presetId, "block");
-    setEvents(scheduled);
-
-    const choiceDataArray = ex.choices.map((choice) => {
-      if (!choice.roman || choice.roman.length === 0) {
-        return { chordSymbols: [], voicedChords: [], events: [] };
-      }
-      const chSymbols = choice.roman.map((r) => romanToChordSymbol(r, currentKey));
-      const chVoiced = voiceProgression(chSymbols, choice.roman, policy);
-      const chEvents = scheduleVoicedChords(chVoiced, { tempo, beatsPerChord: 4 }, presetId, "block");
-      return { chordSymbols: chSymbols, voicedChords: chVoiced, events: chEvents };
-    });
-    setChoicesData(choiceDataArray);
-  }, [currentKey, allowedRomans, exerciseType, difficultyRange, choiceCount, progressionGroup, presetId, tempo, allowInversions]);
-
-  const handlePlay = useCallback(async () => {
-    if (!exercise || events.length === 0) return;
+  const playEventList = useCallback(async (evts: InstrumentEvent[]) => {
+    if (evts.length === 0) return;
+    clearPlayTimer();
     if (soundEngine === "synth") {
       await toneEngine.initAudio();
       toneEngine.setTempo(tempo);
     }
     setIsPlaying(true);
-    setPlaybackEvents(events);
 
     const eng = soundEngine === "midi" ? midiEngine : toneEngine;
-    await eng.playEvents(events, presetId);
+    await eng.playEvents(evts, presetId);
 
-    const maxTime = Math.max(...events.map((e) => e.time + e.duration));
-    setTimeout(() => setIsPlaying(false), maxTime * 1000 + 200);
-  }, [exercise, events, presetId, tempo, soundEngine]);
+    const maxTime = Math.max(...evts.map((e) => e.time + e.duration));
+    playTimerRef.current = window.setTimeout(() => {
+      setIsPlaying(false);
+      playTimerRef.current = null;
+    }, maxTime * 1000 + 200);
+  }, [clearPlayTimer, presetId, tempo, soundEngine]);
+
+  const handlePlay = useCallback(async () => {
+    if (!exercise || events.length === 0) return;
+    await playEventList(events);
+  }, [exercise, events, playEventList]);
+
+  const handlePlayOriginal = useCallback(async () => {
+    if (!exercise || originalEvents.length === 0) return;
+    await playEventList(originalEvents);
+  }, [exercise, originalEvents, playEventList]);
 
   const handleStop = useCallback(() => {
+    clearPlayTimer();
     (soundEngine === "midi" ? midiEngine : toneEngine).stop();
     setIsPlaying(false);
-  }, [soundEngine]);
+  }, [clearPlayTimer, soundEngine]);
 
   const handlePlayChord = useCallback(
     async (index: number) => {
       const vc = voicedChords[index];
       if (!vc) return;
+      clearPlayTimer();
       const eng = soundEngine === "midi" ? midiEngine : toneEngine;
       eng.stop();
       setIsPlaying(false);
@@ -177,46 +215,39 @@ export function App() {
       const secondsPerChord = secondsPerBeat * 4;
       await eng.playChord(vc.allNotes, secondsPerChord * 0.98, presetId);
     },
-    [voicedChords, tempo, presetId, soundEngine]
+    [clearPlayTimer, voicedChords, tempo, presetId, soundEngine]
   );
 
   const handlePlayChoice = useCallback(async (choiceIndex: number) => {
     const data = choicesData[choiceIndex];
     if (!data || data.events.length === 0) return;
-    if (soundEngine === "synth") {
-      await toneEngine.initAudio();
-      toneEngine.setTempo(tempo);
-    }
-    setIsPlaying(true);
-    const eng = soundEngine === "midi" ? midiEngine : toneEngine;
-    eng.stop();
-    await eng.playEvents(data.events, presetId);
-    const maxTime = Math.max(...data.events.map((e) => e.time + e.duration));
-    setTimeout(() => setIsPlaying(false), maxTime * 1000 + 200);
-  }, [choicesData, presetId, tempo, soundEngine]);
+    await playEventList(data.events);
+  }, [choicesData, playEventList]);
 
   const handlePlayChoiceChord = useCallback(async (choiceIndex: number, chordIndex: number) => {
     const data = choicesData[choiceIndex];
     if (!data) return;
     const vc = data.voicedChords[chordIndex];
     if (!vc) return;
+    clearPlayTimer();
     const eng = soundEngine === "midi" ? midiEngine : toneEngine;
     eng.stop();
     setIsPlaying(false);
     const secondsPerBeat = 60 / tempo;
     const secondsPerChord = secondsPerBeat * 4;
     await eng.playChord(vc.allNotes, secondsPerChord * 0.98, presetId);
-  }, [choicesData, tempo, presetId, soundEngine]);
+  }, [clearPlayTimer, choicesData, tempo, presetId, soundEngine]);
 
   const handlePlayNotes = useCallback(async (notes: number[]) => {
     if (notes.length === 0) return;
+    clearPlayTimer();
     const eng = soundEngine === "midi" ? midiEngine : toneEngine;
     eng.stop();
     setIsPlaying(false);
     const secondsPerBeat = 60 / tempo;
     const secondsPerChord = secondsPerBeat * 4;
     await eng.playChord(notes, secondsPerChord * 0.98, presetId);
-  }, [tempo, presetId, soundEngine]);
+  }, [clearPlayTimer, tempo, presetId, soundEngine]);
 
   const handleSelectChoice = useCallback((choiceId: string) => {
     if (feedback) return;
@@ -279,6 +310,7 @@ export function App() {
             mode={mode}
             exerciseType={exerciseType}
             presetId={presetId}
+            texture={texture}
             progressionGroup={progressionGroup}
             difficultyMin={difficultyMin}
             difficultyMax={difficultyMax}
@@ -299,6 +331,7 @@ export function App() {
             onKeyChange={setKey}
             onExerciseTypeChange={setExerciseType}
             onPresetIdChange={setPresetId}
+            onTextureChange={setTexture}
             onProgressionGroupChange={setProgressionGroup}
             onDifficultyMinChange={(v) => {
               const next = applyDifficultyMinChange(v, difficultyMax);
@@ -317,6 +350,7 @@ export function App() {
             onAllowInversionsChange={setAllowInversions}
             onGenerateExercise={handleGenerateExercise}
             onPlay={handlePlay}
+            onPlayOriginal={handlePlayOriginal}
             onStop={handleStop}
             onSelectChoice={handleSelectChoice}
             onSubmitAnswer={handleSubmitAnswer}
@@ -354,6 +388,7 @@ interface TrainerPageProps {
   mode: Mode;
   exerciseType: ExerciseType;
   presetId: InstrumentPresetId;
+  texture: TextureStyle;
   progressionGroup: string;
   difficultyMin: number;
   difficultyMax: number;
@@ -374,6 +409,7 @@ interface TrainerPageProps {
   onKeyChange: (key: MusicalKey) => void;
   onExerciseTypeChange: (type: ExerciseType) => void;
   onPresetIdChange: (presetId: InstrumentPresetId) => void;
+  onTextureChange: (texture: TextureStyle) => void;
   onProgressionGroupChange: (group: string) => void;
   onDifficultyMinChange: (v: number) => void;
   onDifficultyMaxChange: (v: number) => void;
@@ -384,6 +420,7 @@ interface TrainerPageProps {
   onAllowInversionsChange: (v: boolean) => void;
   onGenerateExercise: () => void;
   onPlay: () => void;
+  onPlayOriginal: () => void;
   onStop: () => void;
   onSelectChoice: (id: string) => void;
   onSubmitAnswer: () => void;
@@ -475,6 +512,19 @@ function TrainerPage(props: TrainerPageProps) {
               <option value="electric_piano">Electric Piano</option>
               <option value="pad">Warm Pad</option>
               <option value="guitar">Plucked Guitar</option>
+            </select>
+          </div>
+          <div className="control-group">
+            <label>Texture</label>
+            <select
+              value={props.texture}
+              onChange={(e) => props.onTextureChange(e.target.value as TextureStyle)}
+            >
+              <option value="block">Block Chords</option>
+              <option value="pop_groove">Pop Groove</option>
+              <option value="arpeggio_up">Arpeggio Up</option>
+              <option value="arpeggio_down">Arpeggio Down</option>
+              <option value="strum_down">Strum</option>
             </select>
           </div>
           <div className="control-group">
@@ -631,16 +681,24 @@ function TrainerPage(props: TrainerPageProps) {
             <div className="panel-title">Exercise</div>
             <div className="exercise-prompt">{props.exercise.prompt}</div>
 
-            <div className="toggle-row">
-              <button
-                className={`toggle-btn ${props.showRoman ? "active" : ""}`}
-                onClick={() => props.onShowRomanChange(!props.showRoman)}
-              >
-                {props.showRoman ? "Hide" : "Show"} Progression
-              </button>
-            </div>
+            {props.exercise.type === "identify_progression" && (
+              <div className="toggle-row">
+                <button
+                  className={`toggle-btn ${props.showRoman ? "active" : ""}`}
+                  onClick={() => props.onShowRomanChange(!props.showRoman)}
+                >
+                  {props.showRoman ? "Hide" : "Show"} Progression
+                </button>
+              </div>
+            )}
 
-            <div className={`progression-display ${props.showRoman ? "visible" : "hidden-progression"}`}>
+            <div
+              className={`progression-display ${
+                props.exercise.type !== "identify_progression" || props.showRoman
+                  ? "visible"
+                  : "hidden-progression"
+              }`}
+            >
               {(props.exercise.promptProgression ?? props.exercise.sourceProgression.roman).map((r, i) => (
                 <span
                   key={i}
@@ -762,6 +820,24 @@ function TrainerPage(props: TrainerPageProps) {
               </div>
               <div className="explanation">{props.feedback.explanation}</div>
               <div className="progression-actions">
+                {props.exercise.type === "detect_replacement" && (
+                  <>
+                    <button
+                      className="btn btn-secondary"
+                      onClick={props.onPlayOriginal}
+                      disabled={props.isPlaying}
+                    >
+                      Play Original
+                    </button>
+                    <button
+                      className="btn btn-secondary"
+                      onClick={props.onPlay}
+                      disabled={props.isPlaying}
+                    >
+                      Play Replaced
+                    </button>
+                  </>
+                )}
                 <button className="btn btn-primary" onClick={props.onGenerateExercise}>
                   Next Exercise
                 </button>
