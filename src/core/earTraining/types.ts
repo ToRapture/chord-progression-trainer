@@ -46,6 +46,7 @@ export interface EarExercise {
   inputMode: EarAnswerInputMode;
   notes: ScheduledNote[];
   referenceNotes?: ScheduledNote[];
+  referenceLabel?: string;
   droneNotes?: number[];
   choices?: EarChoice[];
   answerChoiceId?: string;

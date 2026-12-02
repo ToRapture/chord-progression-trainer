@@ -20,6 +20,7 @@ describe("Ear Training - Melody & Harmony Engines", () => {
     expect(l1.answerDegrees).toHaveLength(4);
     expect(l5.answerDegrees).toHaveLength(8);
     expect(l1.referenceNotes?.length).toBeGreaterThan(0);
+    expect(l1.referenceLabel).toBeTruthy();
 
     const exact = gradeDegreeSequence(l1.answerDegrees!, l1.answerDegrees!);
     expect(exact.allCorrect).toBe(true);

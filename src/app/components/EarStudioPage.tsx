@@ -422,6 +422,13 @@ export function EarStudioPage({
             <div className="panel-title">{exercise.title}</div>
             <div className="exercise-prompt">{exercise.prompt}</div>
 
+            {exercise.referenceLabel && (
+              <div className="reference-info">
+                <span className="reference-info-label">定调参考：</span>
+                <span className="reference-info-value">{exercise.referenceLabel}</span>
+              </div>
+            )}
+
             {exercise.supportsStems && (
               <div className="stem-mixer">
                 <span className="stem-label">分轨混音：</span>

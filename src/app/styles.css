@@ -903,3 +903,26 @@ input[type="number"] {
 .piano-black-key.incorrect {
   background: var(--error);
 }
+
+.reference-info {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.38rem 0.75rem;
+  margin-bottom: 0.8rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.83rem;
+}
+
+.reference-info-label {
+  color: var(--text-dim);
+}
+
+.reference-info-value {
+  color: var(--accent-light);
+  font-family: "Consolas", monospace;
+  font-weight: 500;
+}

@@ -91,10 +91,12 @@ export function generateMelodicDictationExercise(
   const durs = durationsByDiff[Math.min(5, Math.max(1, difficulty))]!;
 
   const cadence = buildKeyEstablishmentCadence(key, 0.82);
+  const startMidi = degreeToMidi(degrees[0]!, key, 4);
+  const startNoteName = Tonal.Note.fromMidi(startMidi) ?? `${degrees[0]} 级`;
   const refNotes: ScheduledNote[] = [
     ...cadence.notes,
     {
-      midi: degreeToMidi(degrees[0]!, key, 4),
+      midi: startMidi,
       time: cadence.endTime + 0.4,
       duration: 0.9,
       velocity: 0.78,
@@ -127,6 +129,7 @@ export function generateMelodicDictationExercise(
     inputMode: "solfege_sequence",
     notes,
     referenceNotes: refNotes,
+    referenceLabel: `${cadence.label} + 起始音 ${startNoteName}（${degrees[0]} 级）`,
     answerDegrees: degrees,
     availableDegrees: diatonic,
     explanation: `在 ${key.tonic} ${modeZh(key.mode)} 中，这段旋律的首调音级为：${degrees.join(" → ")}。先锁定起始音 (${degrees[0]})，再分辨级进与三度/五度跳进。`,
@@ -264,6 +267,7 @@ export function generateMelodyOverChordsExercise(
     inputMode: "solfege_sequence",
     notes,
     referenceNotes: cadence.notes,
+    referenceLabel: cadence.label,
     answerDegrees,
     availableDegrees: diatonic,
     supportsStems: true,

@@ -73,7 +73,7 @@ export function degreeToMidi(degree: string, key: MusicalKey, octave = 4): numbe
 export function buildKeyEstablishmentCadence(
   key: MusicalKey,
   stepSec = 0.92
-): { notes: ScheduledNote[]; endTime: number } {
+): { notes: ScheduledNote[]; endTime: number; label: string } {
   const romans = key.mode === "major" ? ["I", "IV", "V", "I"] : ["i", "iv", "V", "i"];
   const symbols = romans.map((r) => romanToChordSymbol(r, key));
   const voiced = voiceProgression(symbols, romans, getPreset("piano", false));
@@ -88,7 +88,8 @@ export function buildKeyEstablishmentCadence(
     }
   });
 
-  return { notes, endTime: (voiced.length - 1) * stepSec + stepSec * 1.6 };
+  const label = `${romans.join(" → ")}（${symbols.join(" → ")}）`;
+  return { notes, endTime: (voiced.length - 1) * stepSec + stepSec * 1.6, label };
 }
 
 function progressionToScheduled(
@@ -196,6 +197,7 @@ export function generateScaleDegreeExercise(
     inputMode: count === 1 ? "solfege_single" : "solfege_sequence",
     notes: [...cadence.notes, ...targetNotes],
     referenceNotes: cadence.notes,
+    referenceLabel: cadence.label,
     droneNotes: [droneMidi],
     answerDegrees,
     availableDegrees,

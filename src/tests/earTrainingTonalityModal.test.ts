@@ -20,6 +20,7 @@ describe("Ear Training - Tonality & Modal Engines", () => {
         expect(ex.kind).toBe("scale_degree");
         expect(ex.notes.length).toBeGreaterThan(0);
         expect(ex.referenceNotes?.length).toBeGreaterThan(0);
+        expect(ex.referenceLabel).toBeTruthy();
         expect(ex.droneNotes?.length).toBe(1);
         expect(ex.answerDegrees?.length).toBe(diff === 3 || diff === 5 ? 2 : 1);
         expect(ex.availableDegrees).toEqual(expect.arrayContaining(ex.answerDegrees!));
