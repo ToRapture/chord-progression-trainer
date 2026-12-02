@@ -88,6 +88,10 @@ function selectProgression(
   return pool[Math.floor(Math.random() * pool.length)]!;
 }
 
+function modeZh(mode: "major" | "minor"): string {
+  return mode === "major" ? "大调" : "小调";
+}
+
 function generateIdentifyProgressionExercise(
   options: ExerciseGenerationOptions
 ): Exercise {
@@ -116,10 +120,10 @@ function generateIdentifyProgressionExercise(
     key: options.key,
     sourceProgression: source,
     renderedChords: progressionToChordSymbols(source.roman, options.key),
-    prompt: `Identify the chord progression you hear. Key: ${options.key.tonic} ${options.key.mode}`,
+    prompt: `请听辨播放的和弦进行（当前调性：${options.key.tonic} ${modeZh(options.key.mode)}）。`,
     choices,
     answerChoiceId: correctChoice.id,
-    explanation: `The correct progression is ${source.roman.join(" → ")} (${progressionToChordSymbols(source.roman, options.key).join(" → ")}). ${source.description || ""} Function groups: ${source.functions.join(" → ")}.`,
+    explanation: `正确和弦进行为 ${source.roman.join(" → ")}（${progressionToChordSymbols(source.roman, options.key).join(" → ")}）。和声功能组：${source.functions.join(" → ")}。`,
   };
 }
 
@@ -177,12 +181,12 @@ function generateFillMissingChordExercise(
     key: options.key,
     sourceProgression: source,
     renderedChords: renderedWithGap,
-    prompt: `What chord fills the gap at position ${targetIndex + 1}? Key: ${options.key.tonic} ${options.key.mode}`,
+    prompt: `第 ${targetIndex + 1} 个位置的和弦被空出了，请听出缺失的和弦（${options.key.tonic} ${modeZh(options.key.mode)}）。`,
     promptProgression,
     targetIndex,
     choices,
     answerChoiceId: correctChoice.id,
-    explanation: `The missing chord is ${correctRoman}. Full progression: ${source.roman.join(" → ")} (${progressionToChordSymbols(source.roman, options.key).join(" → ")}). Function: ${getFunctionGroup(correctRoman, options.key.mode)}.`,
+    explanation: `空缺和弦为 ${correctRoman}（功能：${getFunctionGroup(correctRoman, options.key.mode)}）。完整进行：${source.roman.join(" → ")}（${progressionToChordSymbols(source.roman, options.key).join(" → ")}）。`,
   };
 }
 
@@ -206,7 +210,7 @@ function generateDetectReplacementExercise(
     i === targetIndex ? replacement : r
   );
 
-  const correctLabel = `Chord #${targetIndex + 1}: ${original} → ${replacement}`;
+  const correctLabel = `第 ${targetIndex + 1} 个和弦：${original} → ${replacement}`;
   const correctChoice: ExerciseChoice = {
     id: "correct",
     label: correctLabel,
@@ -221,7 +225,7 @@ function generateDetectReplacementExercise(
 
   // 1) Wrong replacement chords at the same target position
   for (const altRep of candidateReplacements.slice(1)) {
-    const label = `Chord #${targetIndex + 1}: ${original} → ${altRep}`;
+    const label = `第 ${targetIndex + 1} 个和弦：${original} → ${altRep}`;
     if (usedLabels.has(label)) continue;
     usedLabels.add(label);
     distractorChoices.push({
@@ -242,7 +246,7 @@ function generateDetectReplacementExercise(
     const origAtIdx = source.roman[idx]!;
     const alts = generateFillInDistractorChoices(origAtIdx, options.key.mode, 2);
     for (const alt of alts) {
-      const label = `Chord #${idx + 1}: ${origAtIdx} → ${alt}`;
+      const label = `第 ${idx + 1} 个和弦：${origAtIdx} → ${alt}`;
       if (usedLabels.has(label)) continue;
       usedLabels.add(label);
       distractorChoices.push({
@@ -272,12 +276,12 @@ function generateDetectReplacementExercise(
     playedProgression,
     replacementRoman: replacement,
     renderedChords: originalSymbols,
-    prompt: `Original progression is shown below, but one chord was replaced in the audio. Which chord changed? Key: ${options.key.tonic} ${options.key.mode}`,
+    prompt: `下方展示的是原进行，但实际音频中有 1 个和弦被替换了。请听出哪一处被替换成了什么（${options.key.tonic} ${modeZh(options.key.mode)}）。`,
     promptProgression: source.roman,
     targetIndex,
     choices,
     answerChoiceId: correctChoice.id,
-    explanation: `Chord #${targetIndex + 1} was replaced: ${original} (${getFunctionGroup(original, options.key.mode)}) → ${replacement} (${getFunctionGroup(replacement, options.key.mode)}). Played: ${playedProgression.join(" → ")} (${playedSymbols.join(" → ")}).`,
+    explanation: `第 ${targetIndex + 1} 个和弦被替换：原 ${original}（${getFunctionGroup(original, options.key.mode)}）→ 替换为 ${replacement}（${getFunctionGroup(replacement, options.key.mode)}）。实际播放：${playedProgression.join(" → ")}（${playedSymbols.join(" → ")}）。`,
   };
 }
 

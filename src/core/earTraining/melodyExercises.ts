@@ -21,6 +21,10 @@ function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)]!;
 }
 
+function modeZh(mode: "major" | "minor"): string {
+  return mode === "major" ? "大调" : "小调";
+}
+
 export interface SequenceGradeResult {
   correctCount: number;
   total: number;
@@ -78,21 +82,21 @@ export function generateMelodicDictationExercise(
   degrees.push(pick(endPool));
 
   const durationsByDiff: Record<number, number[]> = {
-    1: [0.55, 0.55, 0.55, 0.9],
-    2: [0.5, 0.5, 0.5, 0.5, 0.9],
-    3: [0.48, 0.34, 0.34, 0.52, 0.48, 0.9],
-    4: [0.65, 0.28, 0.48, 0.48, 0.34, 0.34, 0.9],
-    5: [0.45, 0.26, 0.52, 0.28, 0.48, 0.3, 0.45, 0.95],
+    1: [0.78, 0.78, 0.78, 1.25],
+    2: [0.72, 0.72, 0.72, 0.72, 1.25],
+    3: [0.7, 0.52, 0.52, 0.74, 0.7, 1.25],
+    4: [0.85, 0.45, 0.7, 0.7, 0.52, 0.52, 1.25],
+    5: [0.68, 0.42, 0.75, 0.45, 0.7, 0.48, 0.68, 1.3],
   };
   const durs = durationsByDiff[Math.min(5, Math.max(1, difficulty))]!;
 
-  const cadence = buildKeyEstablishmentCadence(key, 0.44);
+  const cadence = buildKeyEstablishmentCadence(key, 0.82);
   const refNotes: ScheduledNote[] = [
     ...cadence.notes,
     {
       midi: degreeToMidi(degrees[0]!, key, 4),
-      time: cadence.endTime + 0.3,
-      duration: 0.65,
+      time: cadence.endTime + 0.4,
+      duration: 0.9,
       velocity: 0.78,
       track: "melody",
     },
@@ -105,7 +109,7 @@ export function generateMelodicDictationExercise(
     notes.push({
       midi: degreeToMidi(degrees[i]!, key, 4),
       time: cursor,
-      duration: Math.max(0.2, dur * 0.9),
+      duration: Math.max(0.28, dur * 0.92),
       velocity: 0.86,
       track: "melody",
     });
@@ -116,8 +120,8 @@ export function generateMelodicDictationExercise(
     id: nextMelId("ear_mel"),
     kind: "melodic_dictation",
     category: "melody",
-    title: "Melodic Dictation (Movable-Do)",
-    prompt: `Reference key: ${key.tonic} ${key.mode} (starts on ${degrees[0]}). Transcribe the ${length}-note melody using scale degrees.`,
+    title: "首调旋律听写（简谱扒谱）",
+    prompt: `参考调性：${key.tonic} ${modeZh(key.mode)}（起始音为 ${degrees[0]}）。请用首调音级拼出听到的 ${length} 个旋律音。`,
     key,
     difficulty,
     inputMode: "solfege_sequence",
@@ -125,7 +129,7 @@ export function generateMelodicDictationExercise(
     referenceNotes: refNotes,
     answerDegrees: degrees,
     availableDegrees: diatonic,
-    explanation: `Melody in ${key.tonic} ${key.mode}: ${degrees.join(" → ")}. Anchor your ear on the starting degree (${degrees[0]}) and track stepwise vs chordal leaps.`,
+    explanation: `在 ${key.tonic} ${modeZh(key.mode)} 中，这段旋律的首调音级为：${degrees.join(" → ")}。先锁定起始音 (${degrees[0]})，再分辨级进与三度/五度跳进。`,
   };
 }
 
@@ -187,7 +191,7 @@ export function generateMelodyOverChordsExercise(
   const tonicChroma = getTonicMidi(key.tonic, 4) % 12;
   const diatonic = ["1", "2", "3", "4", "5", "6", "7"];
   const notesPerChord = difficulty <= 2 ? 1 : 2;
-  const stepSec = 1.1;
+  const stepSec = 1.85;
 
   const notes: ScheduledNote[] = [];
   const answerDegrees: string[] = [];
@@ -211,7 +215,6 @@ export function generateMelodyOverChordsExercise(
       });
     }
 
-    // Strong-beat melody note from chord tones in octave 5
     const chordPcs = Tonal.Chord.get(vc.chordSymbol).notes;
     const chosenPc = pick(chordPcs.length > 0 ? chordPcs : [key.tonic]);
     const chordToneChroma = Tonal.Note.chroma(chosenPc) ?? tonicChroma;
@@ -223,36 +226,39 @@ export function generateMelodyOverChordsExercise(
     notes.push({
       midi: melMidi1,
       time: t,
-      duration: notesPerChord === 1 ? stepSec * 0.9 : stepSec * 0.45,
+      duration: notesPerChord === 1 ? stepSec * 0.9 : stepSec * 0.46,
       velocity: 0.88,
       track: "melody",
     });
 
     if (notesPerChord === 2) {
-      // Second note: stepwise neighbor or another chord tone
       const idx1 = diatonic.indexOf(safeDeg1);
-      const stepIdx = Math.min(diatonic.length - 1, Math.max(0, idx1 + (Math.random() < 0.5 ? 1 : -1)));
-      const deg2 = diatonic[stepIdx === idx1 ? (idx1 + 1) % diatonic.length : stepIdx]!;
+      const stepIdx = Math.min(
+        diatonic.length - 1,
+        Math.max(0, idx1 + (Math.random() < 0.5 ? 1 : -1))
+      );
+      const deg2 =
+        diatonic[stepIdx === idx1 ? (idx1 + 1) % diatonic.length : stepIdx]!;
       const melMidi2 = degreeToMidi(deg2, key, 5);
       answerDegrees.push(deg2);
       notes.push({
         midi: melMidi2,
         time: t + stepSec * 0.5,
-        duration: stepSec * 0.45,
+        duration: stepSec * 0.46,
         velocity: 0.82,
         track: "melody",
       });
     }
   });
 
-  const cadence = buildKeyEstablishmentCadence(key, 0.44);
+  const cadence = buildKeyEstablishmentCadence(key, 0.82);
 
   return {
     id: nextMelId("ear_moc"),
     kind: "melody_over_chords",
     category: "melody",
-    title: "Melody over Harmony (Stem Mixer)",
-    prompt: `Listen to the melody over ${romans.join(" → ")} in ${key.tonic} ${key.mode}. Transcribe the ${answerDegrees.length}-note top melody (use the Stem Mixer to isolate tracks!).`,
+    title: "和声背景下的旋律扒谱（分轨）",
+    prompt: `在 ${romans.join(" → ")}（${key.tonic} ${modeZh(key.mode)}）伴奏下听出顶层 ${answerDegrees.length} 个旋律音（可用下方分轨混音开关单独听旋律或伴奏）。`,
     key,
     difficulty,
     inputMode: "solfege_sequence",
@@ -261,6 +267,6 @@ export function generateMelodyOverChordsExercise(
     answerDegrees,
     availableDegrees: diatonic,
     supportsStems: true,
-    explanation: `Progression: ${romans.join(" → ")} (${symbols.join(" → ")}). Top melody degrees: ${answerDegrees.join(" → ")}.`,
+    explanation: `伴奏进行：${romans.join(" → ")}（${symbols.join(" → ")}）。顶层主旋律首调音级为：${answerDegrees.join(" → ")}。`,
   };
 }

@@ -26,6 +26,10 @@ function shuffle<T>(arr: T[]): T[] {
   return out;
 }
 
+function modeZh(mode: "major" | "minor"): string {
+  return mode === "major" ? "大调" : "小调";
+}
+
 export function getTonicMidi(tonic: string, octave: number): number {
   const chroma = Tonal.Note.chroma(tonic) ?? 0;
   return (octave + 1) * 12 + chroma;
@@ -48,15 +52,15 @@ const MAJOR_OFFSETS: Record<string, number> = {
 const MINOR_OFFSETS: Record<string, number> = {
   "1": 0,
   "2": 2,
-  "3": 3, // b3 in natural minor
+  "3": 3,
   "#3": 4,
   "4": 5,
   "#4": 6,
   "5": 7,
-  "6": 8, // b6 in natural minor
+  "6": 8,
   "#6": 9,
-  "7": 10, // b7 in natural minor
-  "#7": 11, // harmonic minor leading tone
+  "7": 10,
+  "#7": 11,
 };
 
 export function degreeToMidi(degree: string, key: MusicalKey, octave = 4): number {
@@ -68,7 +72,7 @@ export function degreeToMidi(degree: string, key: MusicalKey, octave = 4): numbe
 
 export function buildKeyEstablishmentCadence(
   key: MusicalKey,
-  stepSec = 0.52
+  stepSec = 0.92
 ): { notes: ScheduledNote[]; endTime: number } {
   const romans = key.mode === "major" ? ["I", "IV", "V", "I"] : ["i", "iv", "V", "i"];
   const symbols = romans.map((r) => romanToChordSymbol(r, key));
@@ -77,14 +81,14 @@ export function buildKeyEstablishmentCadence(
 
   voiced.forEach((vc, idx) => {
     const t = idx * stepSec;
-    const dur = idx === voiced.length - 1 ? stepSec * 1.4 : stepSec * 0.92;
+    const dur = idx === voiced.length - 1 ? stepSec * 1.55 : stepSec * 0.94;
     notes.push({ midi: vc.bass, time: t, duration: dur, velocity: 0.65, track: "bass" });
     for (const u of vc.upperVoices) {
       notes.push({ midi: u, time: t, duration: dur, velocity: 0.56, track: "chords" });
     }
   });
 
-  return { notes, endTime: (voiced.length - 1) * stepSec + stepSec * 1.5 };
+  return { notes, endTime: (voiced.length - 1) * stepSec + stepSec * 1.6 };
 }
 
 function progressionToScheduled(
@@ -101,7 +105,7 @@ function progressionToScheduled(
   voiced.forEach((vc, idx) => {
     const t = startTime + idx * stepSec;
     const isLast = idx === voiced.length - 1;
-    const dur = isLast ? stepSec * 1.65 : stepSec * 0.94;
+    const dur = isLast ? stepSec * 1.55 : stepSec * 0.94;
     notes.push({ midi: vc.bass, time: t, duration: dur, velocity: 0.7, track: "bass" });
     for (const u of vc.upperVoices) {
       notes.push({ midi: u, time: t, duration: dur, velocity: 0.58, track: "chords" });
@@ -114,7 +118,7 @@ function progressionToScheduled(
 
   return {
     notes,
-    endTime: startTime + (voiced.length - 1) * stepSec + stepSec * 1.7,
+    endTime: startTime + (voiced.length - 1) * stepSec + stepSec * 1.65,
   };
 }
 
@@ -164,14 +168,14 @@ export function generateScaleDegreeExercise(
     answerDegrees.push(deg);
   }
 
-  const cadence = buildKeyEstablishmentCadence(key, 0.48);
-  const gap = 0.45;
+  const cadence = buildKeyEstablishmentCadence(key, 0.88);
+  const gap = 0.75;
   const targetStart = cadence.endTime + gap;
 
   const targetNotes: ScheduledNote[] = answerDegrees.map((deg, idx) => ({
     midi: degreeToMidi(deg, key, 4),
-    time: targetStart + idx * 0.65,
-    duration: idx === answerDegrees.length - 1 ? 1.2 : 0.58,
+    time: targetStart + idx * 0.95,
+    duration: idx === answerDegrees.length - 1 ? 1.6 : 0.85,
     velocity: 0.88,
     track: "melody",
   }));
@@ -182,11 +186,11 @@ export function generateScaleDegreeExercise(
     id: nextId("ear_deg"),
     kind: "scale_degree",
     category: "tonality",
-    title: "Scale Degree in Context",
+    title: "调内音级听辨（首调感）",
     prompt:
       count === 1
-        ? `Listen to the establishing cadence in ${key.tonic} ${key.mode}, then identify the target scale degree.`
-        : `Listen to the establishing cadence in ${key.tonic} ${key.mode}, then identify the 2-note scale degree motif.`,
+        ? `先听一遍 ${key.tonic} ${modeZh(key.mode)} 的定调终止式，再听辨随后出现的目标音级。`
+        : `先听一遍 ${key.tonic} ${modeZh(key.mode)} 的定调终止式，再听辨随后出现的 2 音音级动机。`,
     key,
     difficulty,
     inputMode: count === 1 ? "solfege_single" : "solfege_sequence",
@@ -195,7 +199,7 @@ export function generateScaleDegreeExercise(
     droneNotes: [droneMidi],
     answerDegrees,
     availableDegrees,
-    explanation: `In ${key.tonic} ${key.mode}, the target degree${count > 1 ? "s were" : " was"} ${answerDegrees.join(" → ")}. Hearing each note's pull toward tonic (1) or mediant (3) is the core of movable-Do transcription.`,
+    explanation: `在 ${key.tonic} ${modeZh(key.mode)} 中，目标音级为 ${answerDegrees.join(" → ")}。感受每个音级相对主音 (1 / Do) 的倾向性，是首调听音与扒旋律的核心。`,
   };
 }
 
@@ -212,7 +216,6 @@ export function generateTonicCadenceExercise(
       : submode;
 
   if (modeToRun === "find_tonic") {
-    // Pick a random key so the user truly finds the tonic by ear!
     const randomKey = pick(SUPPORTED_KEYS);
     const romans =
       randomKey.mode === "major"
@@ -236,26 +239,26 @@ export function generateTonicCadenceExercise(
     });
     mel[mel.length - 1] = "1";
 
-    const phrase = progressionToScheduled(romans, randomKey, 0, 0.68, mel);
-    const tonicName = Tonal.Note.fromMidi(getTonicMidi(randomKey.tonic, 4))?.replace(/\d/g, "") ?? randomKey.tonic;
+    const phrase = progressionToScheduled(romans, randomKey, 0, 1.35, mel);
+    const tonicName =
+      Tonal.Note.fromMidi(getTonicMidi(randomKey.tonic, 4))?.replace(/\d/g, "") ??
+      randomKey.tonic;
 
     return {
       id: nextId("ear_tonic"),
       kind: "tonic_cadence",
       category: "tonality",
-      title: "Find the Tonic (Do)",
-      prompt:
-        "Listen to the unlabelled harmonic phrase and click the Tonic (1 / Do) note on the keyboard.",
+      title: "寻找主音 (Find the Tonic)",
+      prompt: "听这段未标明调性的乐句，在下方钢琴键盘上点出它的主音 (1 / Do)。",
       key: randomKey,
       difficulty,
       inputMode: "piano_key",
       notes: phrase.notes,
       answerPitchClass: tonicName,
-      explanation: `The tonal center (Do / 1) was ${randomKey.tonic} (${randomKey.tonic} ${randomKey.mode}), established by ${romans.join(" → ")}.`,
+      explanation: `这段乐句的调性中心（主音 Do）是 ${randomKey.tonic}（${randomKey.tonic} ${modeZh(randomKey.mode)}），和声进行为 ${romans.join(" → ")}。`,
     };
   }
 
-  // Cadence Type recognition
   const cadenceTypes: {
     id: string;
     label: string;
@@ -268,84 +271,84 @@ export function generateTonicCadenceExercise(
       ? [
           {
             id: "authentic",
-            label: "Authentic Cadence (PAC)",
-            sublabel: "V → I (Complete resolution)",
+            label: "完全正格终止 (PAC)",
+            sublabel: "V → I（彻底解决、稳定落脚）",
             romans: ["I", "IV", "V", "I"],
             mel: ["3", "4", "7", "1"],
-            desc: "Dominant V resolves decisively to tonic I with leading tone 7 → 1.",
+            desc: "属和弦 V 经导音 7 → 1 强烈解决回主和弦 I。",
           },
           {
             id: "half",
-            label: "Half Cadence (HC)",
-            sublabel: "… → V (Open, unresolved)",
+            label: "半终止 (HC)",
+            sublabel: "… → V（开放停顿、悬而未决）",
             romans: ["I", "vi", "IV", "V"],
             mel: ["3", "3", "4", "2"],
-            desc: "Ends on Dominant V, creating an expectant, unfinished question feel.",
+            desc: "乐句停在属和弦 V 上，留下明显的期待感与未完成感。",
           },
           {
             id: "deceptive",
-            label: "Deceptive Cadence (DC)",
-            sublabel: "V → vi (Surprise turn)",
+            label: "阻碍终止 (DC)",
+            sublabel: "V → vi（意外转向关系小调）",
             romans: ["I", "IV", "V", "vi"],
             mel: ["3", "4", "7", "1"],
-            desc: "V sets up a resolution to I, but surprises the ear by landing on vi.",
+            desc: "属和弦 V 本应解决到 I，却出人意料地转向了 vi 级替代和弦。",
           },
           {
             id: "plagal",
-            label: "Plagal Cadence (PC)",
-            sublabel: "IV → I (Warm Amen resolution)",
+            label: "变格终止 (PC)",
+            sublabel: "IV → I（温暖舒缓的阿门终止）",
             romans: ["I", "V", "IV", "I"],
             mel: ["5", "5", "4", "3"],
-            desc: "Subdominant IV settles warmly into tonic I without the leading-tone tension of V.",
+            desc: "下属和弦 IV 直接柔和地回归主和弦 I，没有导音的尖锐张力。",
           },
         ]
       : [
           {
             id: "authentic",
-            label: "Authentic Cadence (PAC)",
-            sublabel: "V → i (Complete minor resolution)",
+            label: "完全正格终止 (PAC)",
+            sublabel: "V → i（小调彻底解决）",
             romans: ["i", "iv", "V", "i"],
             mel: ["3", "4", "#7", "1"],
-            desc: "Raised leading tone in V resolves firmly into minor tonic i.",
+            desc: "和声小调属和弦 V 的升高导音强烈解决回小主和弦 i。",
           },
           {
             id: "half",
-            label: "Half Cadence (HC)",
-            sublabel: "… → V (Open, unresolved)",
+            label: "半终止 (HC)",
+            sublabel: "… → V（开放悬停）",
             romans: ["i", "VI", "iv", "V"],
             mel: ["3", "3", "4", "2"],
-            desc: "Stops on dominant V, leaving strong harmonic tension.",
+            desc: "停在属和弦 V 上，保持强烈张力。",
           },
           {
             id: "deceptive",
-            label: "Deceptive Cadence (DC)",
-            sublabel: "V → VI (Major surprise)",
+            label: "阻碍终止 (DC)",
+            sublabel: "V → VI（意外转向大六级）",
             romans: ["i", "iv", "V", "VI"],
             mel: ["3", "4", "#7", "1"],
-            desc: "Dominant V resolves unexpectedly to the major VI chord.",
+            desc: "属和弦 V 意外解决到了明亮的 VI 级大和弦。",
           },
           {
             id: "plagal",
-            label: "Plagal Cadence (PC)",
-            sublabel: "iv → i (Dark Amen resolution)",
+            label: "变格终止 (PC)",
+            sublabel: "iv → i（深沉阿门终止）",
             romans: ["i", "VII", "iv", "i"],
             mel: ["5", "5", "4", "3"],
-            desc: "Minor subdominant iv settles directly back into tonic i.",
+            desc: "小下属和弦 iv 柔和地落回主和弦 i。",
           },
         ];
 
   const target = pick(cadenceTypes);
-  const phrase = progressionToScheduled(target.romans, key, 0, 0.7, target.mel);
+  const phrase = progressionToScheduled(target.romans, key, 0, 1.35, target.mel);
 
   const choices: EarChoice[] = cadenceTypes.map((c) => {
-    const preview = progressionToScheduled(c.romans, key, 0, 0.55, c.mel);
+    const preview = progressionToScheduled(c.romans, key, 0, 1.05, c.mel);
     return {
       id: c.id,
       label: c.label,
       sublabel: c.sublabel,
       isCorrect: c.id === target.id,
       previewNotes: preview.notes,
-      previewLabel: `Hear ${c.label.split(" ")[0]}`,
+      previewLabel: `试听${c.label.split(" ")[0]}`,
     };
   });
 
@@ -353,15 +356,15 @@ export function generateTonicCadenceExercise(
     id: nextId("ear_cadence"),
     kind: "tonic_cadence",
     category: "tonality",
-    title: "Cadence Type Recognition",
-    prompt: `Listen to the phrase in ${key.tonic} ${key.mode} and identify how the cadence resolves.`,
+    title: "终止式类型听辨",
+    prompt: `听这段 ${key.tonic} ${modeZh(key.mode)} 的乐句，判断结尾属于哪种终止式。`,
     key,
     difficulty,
     inputMode: "choice",
     notes: phrase.notes,
     choices,
     answerChoiceId: target.id,
-    explanation: `${target.label} (${target.romans.join(" → ")}): ${target.desc}`,
+    explanation: `正确答案为 ${target.label}（${target.romans.join(" → ")}）：${target.desc}`,
   };
 }
 
@@ -387,43 +390,43 @@ export function generateModulationExercise(
   }[] = [
     {
       id: "none",
-      label: "No Modulation (Same Key)",
-      sublabel: "Remains in original tonal center",
+      label: "未转调（保持原调）",
+      sublabel: "B 段与 A 段处于同一调性中心",
       getKeyB: (k) => k,
       minDiff: 1,
     },
     {
       id: "half_step_up",
-      label: "Up Half Step (+1 semitone)",
-      sublabel: "Classic pop truck-driver key change",
+      label: "上行半音 (+1 半音)",
+      sublabel: "流行歌副歌常见的“升半音”转调",
       getKeyB: (k) => ({ tonic: transposeTonic(k.tonic, "2m"), mode: k.mode }),
       minDiff: 1,
     },
     {
       id: "parallel",
-      label: key.mode === "major" ? "Parallel Minor (Same Tonic)" : "Parallel Major (Same Tonic)",
-      sublabel: "Tonic stays fixed, mode flips",
+      label: key.mode === "major" ? "转平行小调（同主音小调）" : "转平行大调（同主音大调）",
+      sublabel: "主音不变，明暗色彩翻转",
       getKeyB: (k) => ({ tonic: k.tonic, mode: k.mode === "major" ? "minor" : "major" }),
       minDiff: 1,
     },
     {
       id: "whole_step_up",
-      label: "Up Whole Step (+2 semitones)",
-      sublabel: "Bright upward modulation",
+      label: "上行全音 (+2 半音)",
+      sublabel: "明亮推高一个全音",
       getKeyB: (k) => ({ tonic: transposeTonic(k.tonic, "2M"), mode: k.mode }),
       minDiff: 2,
     },
     {
       id: "dominant",
-      label: "To Dominant Key (V)",
-      sublabel: "Modulates up a fifth",
+      label: "转属调 (V 级调)",
+      sublabel: "调性中心上行纯五度",
       getKeyB: (k) => ({ tonic: transposeTonic(k.tonic, "5P"), mode: k.mode }),
       minDiff: 2,
     },
     {
       id: "relative",
-      label: key.mode === "major" ? "Relative Minor (vi)" : "Relative Major (III)",
-      sublabel: "Shares key signature, shifts tonal center",
+      label: key.mode === "major" ? "转关系小调 (vi)" : "转关系大调 (III)",
+      sublabel: "共用音阶调号，主音重心转移",
       getKeyB: (k) => ({
         tonic:
           k.mode === "major"
@@ -442,10 +445,16 @@ export function generateModulationExercise(
   const romansA = key.mode === "major" ? ["I", "IV", "V", "I"] : ["i", "iv", "V", "i"];
   const romansB = keyB.mode === "major" ? ["I", "IV", "V", "I"] : ["i", "iv", "V", "i"];
 
-  const secA = progressionToScheduled(romansA, key, 0, 0.56, ["1", "4", "7", "1"]);
-  const secB = progressionToScheduled(romansB, keyB, secA.endTime + 0.35, 0.56, ["1", "4", "7", "1"]);
+  const secA = progressionToScheduled(romansA, key, 0, 1.15, ["1", "4", "7", "1"]);
+  const secB = progressionToScheduled(
+    romansB,
+    keyB,
+    secA.endTime + 0.85,
+    1.15,
+    ["1", "4", "7", "1"]
+  );
 
-  const secBStandalone = progressionToScheduled(romansB, keyB, 0, 0.56, ["1", "4", "7", "1"]);
+  const secBStandalone = progressionToScheduled(romansB, keyB, 0, 1.15, ["1", "4", "7", "1"]);
 
   const choices: EarChoice[] = shuffle(
     available.map((t) => ({
@@ -460,8 +469,8 @@ export function generateModulationExercise(
     id: nextId("ear_mod"),
     kind: "modulation",
     category: "tonality",
-    title: "Modulation Detector",
-    prompt: `Section A establishes ${key.tonic} ${key.mode}. Listen to Section B and identify whether/how the key modulates.`,
+    title: "转调听辨",
+    prompt: `A 段确立 ${key.tonic} ${modeZh(key.mode)}，请听随后衔接的 B 段并判断是否转调以及转向何处。`,
     key,
     difficulty,
     inputMode: "choice",
@@ -469,9 +478,9 @@ export function generateModulationExercise(
     choices,
     answerChoiceId: chosen.id,
     comparisonClips: [
-      { label: `Play Section A (${key.tonic} ${key.mode})`, notes: secA.notes },
-      { label: `Play Section B (${keyB.tonic} ${keyB.mode})`, notes: secBStandalone.notes },
+      { label: `播放 A 段 (${key.tonic} ${modeZh(key.mode)})`, notes: secA.notes },
+      { label: `播放 B 段 (${keyB.tonic} ${modeZh(keyB.mode)})`, notes: secBStandalone.notes },
     ],
-    explanation: `Section A was ${key.tonic} ${key.mode}; Section B moved to ${keyB.tonic} ${keyB.mode} (${chosen.label}).`,
+    explanation: `A 段为 ${key.tonic} ${modeZh(key.mode)}，B 段进入 ${keyB.tonic} ${modeZh(keyB.mode)}（${chosen.label}）。`,
   };
 }

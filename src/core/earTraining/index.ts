@@ -28,66 +28,66 @@ export interface EarCatalogEntry {
 }
 
 export const EAR_CATEGORY_LABELS: Record<EarExerciseCategory, string> = {
-  tonality: "A. Tonality & Solfege",
-  modes: "B. Modal Ear (Drone)",
-  melody: "C. Melody & Transcription",
-  harmony: "D. Harmony & Bass",
+  tonality: "A. 调性与首调",
+  modes: "B. 调式听辨",
+  melody: "C. 旋律与扒谱",
+  harmony: "D. 扒和声进阶",
 };
 
 export const EAR_TRAINING_CATALOG: EarCatalogEntry[] = [
   {
     kind: "scale_degree",
     category: "tonality",
-    name: "1. Scale Degree in Context",
-    shortDesc: "Hear Do-Re-Mi pull over a cadence (diatonic & chromatic)",
+    name: "1. 调内音级听辨",
+    shortDesc: "先定调再听出目标音的 Do-Re-Mi 首调位置（含变化音）",
   },
   {
     kind: "tonic_cadence",
     category: "tonality",
-    name: "2. Find Tonic & Cadences",
-    shortDesc: "Locate Do on keyboard or identify PAC / HC / DC / PC",
+    name: "2. 找主音与终止式",
+    shortDesc: "在钢琴键盘找出主音 Do，或辨别正格 / 半 / 阻碍 / 变格终止",
   },
   {
     kind: "modulation",
     category: "tonality",
-    name: "3. Modulation Detector",
-    shortDesc: "Detect key changes (+1st, +2st, Dominant, Relative, Parallel)",
+    name: "3. 转调听辨",
+    shortDesc: "听出是否转调及方向（升半音、升全音、属调、关系/平行大小调）",
   },
   {
     kind: "modal_ear",
     category: "modes",
-    name: "4. 7 Parallel Modes + Drone",
-    shortDesc: "Ionian to Locrian & Harmonic Minor over sustained tonic drone",
+    name: "4. 七种同主音调式 + Drone",
+    shortDesc: "在持续主音上分辨 Ionian 至 Locrian 及和声小调色彩",
   },
   {
     kind: "melodic_dictation",
     category: "melody",
-    name: "5. Melodic Dictation",
-    shortDesc: "Transcribe 4–8 note phrases in movable-Do with speed control",
+    name: "5. 首调旋律听写",
+    shortDesc: "听写 4–8 音短旋律（支持五声音阶到完整自然音阶与变速）",
   },
   {
     kind: "melody_over_chords",
     category: "melody",
-    name: "6. Melody over Harmony",
-    shortDesc: "Transcribe melody over chords with Stem Mixer (Melody/Chords/Bass)",
+    name: "6. 和声背景下的旋律扒谱",
+    shortDesc: "带伴奏和弦听主旋律，支持旋律 / 和弦 / 低音分轨开关",
   },
   {
     kind: "bass_line",
     category: "harmony",
-    name: "7. Bass Line & Inversions",
-    shortDesc: "Hear root motion & slash-chord inversions (1-7-6-4, 1-3-4-5)",
+    name: "7. 低音线与转位听写",
+    shortDesc: "抓取根音走向与斜杠转位低音（如 1-7-6-4、1-3-4-5）",
   },
   {
     kind: "reharmonization",
     category: "harmony",
-    name: "8. Reharmonization Compare",
-    shortDesc: "Same fixed melody note recolored by different chords underneath",
+    name: "8. 同旋律不同配和声对比",
+    shortDesc: "固定同一高音旋律，对比不同和弦与低音带来的情绪变化",
   },
   {
     kind: "chord_quality",
     category: "harmony",
-    name: "9. Chord Quality & Color",
-    shortDesc: "Triads, sus, 7ths, dim7, m7b5, add9, maj9 (Block / Arpeggio)",
+    name: "9. 和弦性质与色彩音盲听",
+    shortDesc: "三和弦、sus、七和弦、dim7、m7b5、add9（支持柱式/琶音）",
   },
 ];
 
