@@ -1,5 +1,12 @@
 import { InstrumentEvent, InstrumentPresetId } from "../instruments/types";
 import { midiToFreq, renderInstrumentNote } from "./pcmInstruments";
+import {
+  clearSampleCache,
+  getDecodedSample,
+  isSampledPreset,
+  loadInstrumentSamples,
+  SampledPresetId,
+} from "./sampleEngine";
 
 export { midiToFreq };
 
@@ -41,6 +48,7 @@ let currentPreset: InstrumentPresetId = "piano";
 let activeVoices: Set<VoiceHandle> = new Set();
 let droneVoices: Set<VoiceHandle> = new Set();
 let scheduledTimers: Set<ReturnType<typeof setTimeout>> = new Set();
+let playbackSeq = 0;
 
 function getAudioContextClass(): typeof AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -89,6 +97,7 @@ function ensureAudioGraph(): AudioContext | null {
   if (!audioCtx || audioCtx.state === "closed") {
     audioCtx = new Ctor();
     bufferCache.clear();
+    clearSampleCache();
 
     compressor = audioCtx.createDynamicsCompressor();
     compressor.threshold.value = -6;
@@ -113,11 +122,11 @@ function ensureAudioGraph(): AudioContext | null {
 
     reverbLPF = audioCtx.createBiquadFilter();
     reverbLPF.type = "lowpass";
-    reverbLPF.frequency.value = 3600;
+    reverbLPF.frequency.value = 3400;
     reverbLPF.Q.value = 0.6;
 
     convolver = audioCtx.createConvolver();
-    convolver.buffer = buildImpulseResponse(audioCtx);
+    convolver.buffer = buildImpulseResponse(audioCtx, 1.15, 3.5);
 
     dryGain.connect(compressor);
     wetGain.connect(reverbHPF);
@@ -165,26 +174,65 @@ export async function initAudio(): Promise<void> {
   if (ctx.state === "suspended") {
     await ctx.resume();
   }
+  void loadInstrumentSamples(ctx, "piano");
+  if (isSampledPreset(currentPreset) && currentPreset !== "piano") {
+    void loadInstrumentSamples(ctx, currentPreset);
+  }
 }
 
 export function setSynthPreset(preset: InstrumentPresetId): void {
   currentPreset = preset;
+  if (audioCtx && audioCtx.state !== "closed" && isSampledPreset(preset)) {
+    void loadInstrumentSamples(audioCtx, preset);
+  }
 }
 
 export function getSynthPreset(): InstrumentPresetId {
   return currentPreset;
 }
 
-function routeToMaster(ctx: AudioContext, source: AudioNode, panValue: number): void {
+async function ensurePresetsLoaded(
+  ctx: AudioContext,
+  presets: Iterable<InstrumentPresetId>
+): Promise<void> {
+  const sampled = new Set<SampledPresetId>();
+  for (const preset of presets) {
+    if (isSampledPreset(preset)) {
+      sampled.add(preset);
+    }
+  }
+  if (sampled.size === 0) return;
+  await Promise.all([...sampled].map((p) => loadInstrumentSamples(ctx, p)));
+}
+
+function getWetScale(preset: InstrumentPresetId): number {
+  if (preset === "piano") return 0.42;
+  if (preset === "guitar") return 0.72;
+  return 1.0;
+}
+
+function routeToMaster(
+  ctx: AudioContext,
+  source: AudioNode,
+  panValue: number,
+  wetScale: number
+): void {
+  let outNode: AudioNode = source;
   if (typeof ctx.createStereoPanner === "function") {
     const panner = ctx.createStereoPanner();
     panner.pan.value = clamp(panValue, -0.55, 0.55);
     source.connect(panner);
-    if (dryGain) panner.connect(dryGain);
-    if (wetGain) panner.connect(wetGain);
-  } else {
-    if (dryGain) source.connect(dryGain);
-    if (wetGain) source.connect(wetGain);
+    outNode = panner;
+  }
+
+  if (dryGain) {
+    outNode.connect(dryGain);
+  }
+  if (wetGain && wetScale > 0) {
+    const sendGain = ctx.createGain();
+    sendGain.gain.value = wetScale;
+    outNode.connect(sendGain);
+    sendGain.connect(wetGain);
   }
 }
 
@@ -213,34 +261,51 @@ function triggerBufferedVoice(
   targetSet: Set<VoiceHandle>,
   loopDrone = false
 ): void {
-  const buf = getCachedNoteBuffer(ctx, preset, midi);
+  const sampled = !loopDrone && isSampledPreset(preset) ? getDecodedSample(preset, midi) : null;
   const src = ctx.createBufferSource();
-  src.buffer = buf;
+  let effectiveDur: number;
 
-  const vel = clamp(velocity, 0.08, 1);
+  if (sampled) {
+    src.buffer = sampled.buffer;
+    src.playbackRate.setValueAtTime(sampled.playbackRate, startTime);
+    effectiveDur = sampled.buffer.duration / sampled.playbackRate;
+  } else {
+    const buf = getCachedNoteBuffer(ctx, preset, midi);
+    src.buffer = buf;
+    effectiveDur = buf.duration;
+  }
+
+  const presetGainScale = preset === "piano" ? 0.92 : preset === "guitar" ? 0.9 : 1.0;
+  const gainPeak = clamp(velocity, 0.08, 1) * presetGainScale;
   const pan = clamp((midi - 60) / 38, -0.45, 0.45);
   const release =
     preset === "strings" || preset === "pad"
       ? 0.36
       : preset === "guitar"
-      ? 0.22
+      ? 0.28
+      : preset === "piano"
+      ? 0.24
       : 0.2;
-  const endTime = startTime + Math.min(buf.duration, duration + release);
+
+  const holdEnd = startTime + Math.max(0.05, duration);
+  const endTime = Math.min(startTime + effectiveDur, holdEnd + release);
 
   const voiceGain = ctx.createGain();
-  voiceGain.gain.setValueAtTime(vel, startTime);
+  voiceGain.gain.setValueAtTime(0.0001, startTime);
+  voiceGain.gain.linearRampToValueAtTime(gainPeak, startTime + 0.003);
 
   if (loopDrone) {
     src.loop = true;
     src.loopStart = 1.0;
-    src.loopEnd = Math.min(4.2, buf.duration - 0.2);
+    src.loopEnd = Math.min(4.2, effectiveDur - 0.2);
   } else {
-    voiceGain.gain.setValueAtTime(vel, startTime + Math.max(0.05, duration));
+    const releaseStart = Math.max(startTime + 0.004, Math.min(holdEnd, endTime - 0.015));
+    voiceGain.gain.setValueAtTime(gainPeak, releaseStart);
     voiceGain.gain.exponentialRampToValueAtTime(0.0001, endTime);
   }
 
   src.connect(voiceGain);
-  routeToMaster(ctx, voiceGain, pan);
+  routeToMaster(ctx, voiceGain, pan, getWetScale(preset));
 
   src.start(startTime);
   if (!loopDrone) {
@@ -275,11 +340,16 @@ export async function playEvents(
   events: InstrumentEvent[],
   presetId?: InstrumentPresetId
 ): Promise<void> {
+  const reqId = ++playbackSeq;
   await initAudio();
-  stopPlaybackOnly();
   const ctx = ensureAudioGraph();
   if (!ctx) return;
 
+  const neededPresets = events.map((e) => presetId ?? e.instrument ?? currentPreset);
+  await ensurePresetsLoaded(ctx, neededPresets);
+  if (reqId !== playbackSeq) return;
+
+  stopActiveVoicesOnly();
   const baseNow = ctx.currentTime + 0.02;
   for (const event of events) {
     const preset = presetId ?? event.instrument ?? currentPreset;
@@ -306,13 +376,17 @@ export async function playChord(
   presetId?: InstrumentPresetId,
   velocity = 0.72
 ): Promise<void> {
+  const reqId = ++playbackSeq;
   await initAudio();
-  stopPlaybackOnly();
   const ctx = ensureAudioGraph();
   if (!ctx) return;
 
-  const baseNow = ctx.currentTime + 0.015;
   const preset = presetId ?? currentPreset;
+  await ensurePresetsLoaded(ctx, [preset]);
+  if (reqId !== playbackSeq) return;
+
+  stopActiveVoicesOnly();
+  const baseNow = ctx.currentTime + 0.02;
   const polyScale = 1 / Math.sqrt(Math.max(1, notes.length));
   for (const midi of notes) {
     triggerBufferedVoice(
@@ -332,13 +406,25 @@ export async function playScheduledNotes(
   notes: ScheduledNote[],
   options: PlayScheduledOptions = {}
 ): Promise<void> {
+  const reqId = ++playbackSeq;
   await initAudio();
-  stopPlaybackOnly();
   const ctx = ensureAudioGraph();
   if (!ctx) return;
 
   const speed = clamp(options.speed ?? 1, 0.4, 2.0);
   const muted = options.mutedTracks;
+
+  const neededPresets: InstrumentPresetId[] = [];
+  for (const note of notes) {
+    if (muted && note.track && muted.has(note.track)) {
+      continue;
+    }
+    neededPresets.push(note.preset ?? currentPreset);
+  }
+  await ensurePresetsLoaded(ctx, neededPresets);
+  if (reqId !== playbackSeq) return;
+
+  stopActiveVoicesOnly();
   const baseNow = ctx.currentTime + 0.02;
 
   for (const note of notes) {
@@ -372,7 +458,7 @@ export function stopDrone(): void {
   droneVoices.clear();
 }
 
-function stopPlaybackOnly(): void {
+function stopActiveVoicesOnly(): void {
   for (const v of activeVoices) {
     v.stop(0.045);
   }
@@ -384,6 +470,11 @@ function stopPlaybackOnly(): void {
   scheduledTimers.clear();
 }
 
+function stopPlaybackOnly(): void {
+  playbackSeq++;
+  stopActiveVoicesOnly();
+}
+
 export function stop(): void {
   stopPlaybackOnly();
   stopDrone();
@@ -392,6 +483,7 @@ export function stop(): void {
 export function dispose(): void {
   stop();
   bufferCache.clear();
+  clearSampleCache();
   if (audioCtx && audioCtx.state !== "closed") {
     void audioCtx.close();
   }

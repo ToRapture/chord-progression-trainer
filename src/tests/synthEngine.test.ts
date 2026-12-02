@@ -12,6 +12,11 @@ import {
   dispose,
 } from "../core/playback/synthEngine";
 import {
+  findNearestSample,
+  getSampleUrl,
+  isSampledPreset,
+} from "../core/playback/sampleEngine";
+import {
   renderInstrumentNote,
   applyHallReverbStereo,
   encodeWavStereo16,
@@ -94,5 +99,40 @@ describe("Procedural Web Audio Synth Engine", () => {
     expect(wav.length).toBe(44 + mono.length * 4);
     expect(String.fromCharCode(wav[0]!, wav[1]!, wav[2]!, wav[3]!)).toBe("RIFF");
     expect(String.fromCharCode(wav[8]!, wav[9]!, wav[10]!, wav[11]!)).toBe("WAVE");
+  });
+
+  it("identifies sampled vs procedural presets", () => {
+    expect(isSampledPreset("piano")).toBe(true);
+    expect(isSampledPreset("guitar")).toBe(true);
+    expect(isSampledPreset("strings")).toBe(false);
+    expect(isSampledPreset("pad")).toBe(false);
+    expect(isSampledPreset("electric_piano")).toBe(false);
+  });
+
+  it("maps target MIDI notes to nearest bundled samples with exact pitch-shift ratio", () => {
+    const exactPiano = findNearestSample("piano", 60);
+    expect(exactPiano.midi).toBe(60);
+    expect(exactPiano.file).toBe("C4.mp3");
+    expect(exactPiano.playbackRate).toBe(1);
+
+    const exactGuitar = findNearestSample("guitar", 64);
+    expect(exactGuitar.midi).toBe(64);
+    expect(exactGuitar.file).toBe("E4.mp3");
+    expect(exactGuitar.playbackRate).toBe(1);
+
+    for (let midi = 33; midi <= 84; midi++) {
+      const m = findNearestSample("piano", midi);
+      expect(Math.abs(midi - m.midi)).toBeLessThanOrEqual(2);
+      expect(m.playbackRate).toBeCloseTo(Math.pow(2, (midi - m.midi) / 12), 6);
+    }
+
+    for (let midi = 38; midi <= 74; midi++) {
+      const m = findNearestSample("guitar", midi);
+      expect(Math.abs(midi - m.midi)).toBeLessThanOrEqual(1);
+      expect(m.playbackRate).toBeCloseTo(Math.pow(2, (midi - m.midi) / 12), 6);
+    }
+
+    expect(getSampleUrl("piano", "C4.mp3").endsWith("samples/piano/C4.mp3")).toBe(true);
+    expect(getSampleUrl("guitar", "E3.mp3").endsWith("samples/guitar/E3.mp3")).toBe(true);
   });
 });
