@@ -31,16 +31,19 @@ function scaleDegreeToNote(
 
 function analyzeRomanChar(roman: string): {
   degree: number;
+  accidental: string;
   isUpper: boolean;
   suffix: string;
   baseQuality: string;
 } {
-  const cleaned = roman.replace(/[7majb#ø°+]/g, "");
+  const accMatch = roman.match(/^([b#]+)/);
+  const accidental = accMatch ? accMatch[1]! : "";
+  const withoutAcc = roman.slice(accidental.length);
+  const cleaned = withoutAcc.replace(/(maj7|m7|ø7|°7|7|ø|°|\+)/g, "");
   const upper = /^[A-Z]/.test(cleaned);
   const degreeMap: Record<string, number> = {
     I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7,
     i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7,
-    bIII: 3, bVI: 6, bVII: 7,
   };
   const degree = degreeMap[cleaned] ?? 1;
 
@@ -61,7 +64,26 @@ function analyzeRomanChar(roman: string): {
   else if (roman.endsWith("m7")) suffix = "m7";
   else if (roman.endsWith("7")) suffix = "7";
 
-  return { degree, isUpper: upper, suffix, baseQuality };
+  return { degree, accidental, isUpper: upper, suffix, baseQuality };
+}
+
+function applyAccidental(note: string, accidental: string): string {
+  if (!accidental) return note;
+  const parsed = Tonal.Note.get(note);
+  if (!parsed || !parsed.letter) return note;
+
+  let alt = parsed.alt ?? 0;
+  for (const ch of accidental) {
+    if (ch === "b") alt -= 1;
+    else if (ch === "#") alt += 1;
+  }
+
+  const accStr = alt > 0 ? "#".repeat(alt) : alt < 0 ? "b".repeat(-alt) : "";
+  const candidate = parsed.letter + accStr;
+  if (Math.abs(alt) > 1) {
+    return Tonal.Note.simplify(candidate) || candidate;
+  }
+  return candidate;
 }
 
 function buildChordSymbol(
@@ -93,9 +115,10 @@ export function romanToChordSymbol(
   roman: RomanNumeralSymbol,
   key: MusicalKey
 ): ChordSymbol {
-  const { degree, suffix, baseQuality } = analyzeRomanChar(roman);
-  const useHarmonic = key.mode === "minor" && roman.startsWith("vii");
-  const root = scaleDegreeToNote(degree, key, useHarmonic);
+  const { degree, accidental, suffix, baseQuality } = analyzeRomanChar(roman);
+  const useHarmonic = key.mode === "minor" && !accidental && roman.startsWith("vii");
+  const diatonicRoot = scaleDegreeToNote(degree, key, useHarmonic);
+  const root = applyAccidental(diatonicRoot, accidental);
 
   const symbol = buildChordSymbol(root, baseQuality, suffix);
 
@@ -130,11 +153,11 @@ export function chordSymbolToPitchClasses(chordSymbol: ChordSymbol): PitchClass[
 }
 
 export function getScaleDegree(roman: RomanNumeralSymbol): ScaleDegree {
-  const cleaned = roman.replace(/[7majb#ø°+]/g, "");
+  const withoutAcc = roman.replace(/^[b#]+/, "");
+  const cleaned = withoutAcc.replace(/(maj7|m7|ø7|°7|7|ø|°|\+)/g, "");
   const mapping: Record<string, number> = {
     I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7,
     i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7,
-    bIII: 3, bVI: 6, bVII: 7,
   };
   return mapping[cleaned] ?? 1;
 }

@@ -3,8 +3,8 @@ import { VoicingPolicy } from "./types";
 export const PIANO: VoicingPolicy = {
   id: "piano",
   name: "Piano",
-  bassRange: [36, 48],
-  upperRange: [60, 79],
+  bassRange: [36, 55],
+  upperRange: [55, 79],
   upperVoiceCount: 3,
   preferRootBass: true,
   allowInversions: false,

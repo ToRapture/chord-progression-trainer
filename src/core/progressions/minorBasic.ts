@@ -153,7 +153,7 @@ export const minorBasic: ProgressionTemplate[] = [
   },
   {
     id: "minor_vi_IV_I_V",
-    title: "vi - IV - I - V",
+    title: "i - iv - V - VI",
     mode: "minor",
     difficulty: 3,
     roman: ["i", "iv", "V", "VI"],

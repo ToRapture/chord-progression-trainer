@@ -5,6 +5,8 @@ import { generateCandidates } from "../core/voicing/generateCandidates";
 import { scoreVoicingCandidate } from "../core/voicing/voiceLeading";
 import { getChordPitchClasses, pitchClassToMidi } from "../core/voicing/pitchUtils";
 import { romanToChordSymbol } from "../core/harmony/roman";
+import { SUPPORTED_KEYS } from "../core/harmony/keys";
+import { buildCommonChords } from "../core/voicing/commonChords";
 
 describe("Pitch Utilities", () => {
   it("converts pitch class to MIDI", () => {
@@ -202,6 +204,47 @@ describe("Voiced Chord Output", () => {
         expect(v).toBeGreaterThanOrEqual(PIANO.upperRange[0] - 12);
         expect(v).toBeLessThanOrEqual(PIANO.upperRange[1] + 12);
       }
+    }
+  });
+
+  it("never produces duplicate MIDI notes in upper voices for diatonic triads", () => {
+    const keys = [
+      { tonic: "C", mode: "major" as const },
+      { tonic: "G", mode: "major" as const },
+      { tonic: "F", mode: "major" as const },
+      { tonic: "D", mode: "major" as const },
+      { tonic: "A", mode: "major" as const },
+    ];
+    const romans = ["I", "ii", "iii", "IV", "V", "vi", "vii°"];
+    for (const key of keys) {
+      const symbols = romans.map((r) => romanToChordSymbol(r, key));
+      const voiced = voiceProgression(symbols, romans, PIANO);
+      for (const vc of voiced) {
+        const uniqueUpper = new Set(vc.upperVoices);
+        expect(uniqueUpper.size).toBe(vc.upperVoices.length);
+        const uniqueChromas = new Set(vc.upperVoices.map((m) => m % 12));
+        expect(uniqueChromas.size).toBe(3);
+      }
+    }
+  });
+});
+
+describe("Common Chords Voicing", () => {
+  it("produces 8 distinct well-voiced columns across all 26 keys with V->I distinct from col 1", () => {
+    for (const key of SUPPORTED_KEYS) {
+      const entries = buildCommonChords(key, PIANO);
+      expect(entries).toHaveLength(8);
+
+      for (const entry of entries) {
+        expect(new Set(entry.triadNotes).size).toBe(entry.triadNotes.length);
+        expect(new Set(entry.seventhNotes).size).toBe(entry.seventhNotes.length);
+      }
+
+      const first = entries[0]!;
+      const last = entries[7]!;
+      expect(last.degree).toBe(key.mode === "major" ? "I (V→I)" : "i (V→i)");
+      expect(last.triadNotes).not.toEqual(first.triadNotes);
+      expect(last.seventhNotes).not.toEqual(first.seventhNotes);
     }
   });
 });

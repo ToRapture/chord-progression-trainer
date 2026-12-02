@@ -73,6 +73,14 @@ describe("Roman → Chord Symbol Conversion", () => {
   it("i in E minor → Em", () => {
     expect(romanToChordSymbol("i", { tonic: "E", mode: "minor" })).toBe("Em");
   });
+
+  it("handles chromatic flat romans (bII7, bVII, bVI, bIII) and minor iiø7", () => {
+    expect(romanToChordSymbol("bII7", { tonic: "C", mode: "major" })).toBe("Db7");
+    expect(romanToChordSymbol("bVII", { tonic: "C", mode: "major" })).toBe("Bb");
+    expect(romanToChordSymbol("bVI", { tonic: "C", mode: "major" })).toBe("Ab");
+    expect(romanToChordSymbol("bIII", { tonic: "C", mode: "major" })).toBe("Eb");
+    expect(romanToChordSymbol("iiø7", { tonic: "A", mode: "minor" })).toBe("Bm7b5");
+  });
 });
 
 describe("Progression to Chord Symbols", () => {
@@ -116,6 +124,8 @@ describe("Scale Degree", () => {
   it("V → 5", () => expect(getScaleDegree("V")).toBe(5));
   it("vi → 6", () => expect(getScaleDegree("vi")).toBe(6));
   it("vii° → 7", () => expect(getScaleDegree("vii°")).toBe(7));
+  it("bII7 → 2", () => expect(getScaleDegree("bII7")).toBe(2));
+  it("bVII → 7", () => expect(getScaleDegree("bVII")).toBe(7));
   it("i → 1", () => expect(getScaleDegree("i")).toBe(1));
   it("VI → 6", () => expect(getScaleDegree("VI")).toBe(6));
 });

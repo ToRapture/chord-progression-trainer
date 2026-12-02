@@ -9,6 +9,7 @@ import { checkAnswer, getScore } from "../core/exercises/scoring";
 import { VoicedChord } from "../core/voicing/types";
 import { voiceProgression } from "../core/voicing/chooseBestVoicing";
 import { getPreset } from "../core/voicing/presets";
+import { buildCommonChords } from "../core/voicing/commonChords";
 import { romanToChordSymbol } from "../core/harmony/roman";
 import { InstrumentEvent, InstrumentPresetId, Articulation } from "../core/instruments/types";
 import { scheduleVoicedChords } from "../core/playback/scheduler";
@@ -274,7 +275,6 @@ export function App() {
       <main className="app-main">
         {tab === "trainer" && (
           <TrainerPage
-            key={keyId(currentKey)}
             selectedKey={currentKey}
             mode={mode}
             exerciseType={exerciseType}
@@ -399,22 +399,6 @@ interface TrainerPageProps {
   onMidiOutputChange: (id: string) => void;
 }
 
-function getSeventhRoman(roman: string, mode: Mode): string {
-  if (mode === "major") {
-    const map: Record<string, string> = {
-      I: "Imaj7", ii: "iim7", iii: "iiim7",
-      IV: "IVmaj7", V: "V7", vi: "vim7", "vii°": "viiø7",
-    };
-    return map[roman] ?? roman;
-  }
-  const map: Record<string, string> = {
-    i: "im7", "ii°": "iiø7", III: "IIImaj7",
-    iv: "ivm7", v: "vm7", V: "V7",
-    VI: "VImaj7", VII: "VII7", "vii°": "viiø7",
-  };
-  return map[roman] ?? roman;
-}
-
 function TrainerPage(props: TrainerPageProps) {
   const keysForMode = SUPPORTED_KEYS.filter((k) => k.mode === props.mode);
   const [showCommonChords, setShowCommonChords] = useState(false);
@@ -423,54 +407,9 @@ function TrainerPage(props: TrainerPageProps) {
   );
 
   const commonChordsData = useMemo(() => {
-    const diatonicRomans = props.mode === "major" ? MAJOR_DIATONIC_ROMANS : MINOR_DIATONIC_ROMANS;
-    const seen = new Set<string>();
-    const entries: { degree: string; triad: string; seventh: string; triadNotes: number[]; seventhNotes: number[] }[] = [];
     const policy = getPreset(props.presetId, props.allowInversions);
-
-    for (const roman of diatonicRomans) {
-      const baseRoman = roman.replace(/7$/, "");
-      if (seen.has(baseRoman)) continue;
-      seen.add(baseRoman);
-
-      const triadSymbol = romanToChordSymbol(baseRoman, props.selectedKey);
-      const seventhRoman = getSeventhRoman(baseRoman, props.mode);
-      const seventhSymbol = romanToChordSymbol(seventhRoman, props.selectedKey);
-
-      const triadVoiced = voiceProgression([triadSymbol], [baseRoman], policy);
-      const seventhVoiced = voiceProgression([seventhSymbol], [seventhRoman], policy);
-
-      entries.push({
-        degree: baseRoman,
-        triad: triadSymbol,
-        seventh: seventhSymbol,
-        triadNotes: triadVoiced[0]?.allNotes ?? [],
-        seventhNotes: seventhVoiced[0]?.allNotes ?? [],
-      });
-    }
-
-    const tonicRoman = diatonicRomans[0]!.replace(/7$/, "");
-    const domRoman = tonicRoman === "i" ? "V" : "V";
-    const dom7Roman = tonicRoman === "i" ? "V7" : "V7";
-    const tonicSymbol = romanToChordSymbol(tonicRoman, props.selectedKey);
-    const domSymbol = romanToChordSymbol(domRoman, props.selectedKey);
-    const dom7Symbol = romanToChordSymbol(dom7Roman, props.selectedKey);
-    const seventhRoman = getSeventhRoman(tonicRoman, props.mode);
-    const seventhSymbol = romanToChordSymbol(seventhRoman, props.selectedKey);
-
-    const cadenceTriad = voiceProgression([domSymbol, tonicSymbol], [domRoman, tonicRoman], policy);
-    const cadenceSeventh = voiceProgression([dom7Symbol, seventhSymbol], [dom7Roman, seventhRoman], policy);
-
-    entries.push({
-      degree: tonicRoman + " (V→I)",
-      triad: tonicSymbol,
-      seventh: seventhSymbol,
-      triadNotes: cadenceTriad[1]?.allNotes ?? [],
-      seventhNotes: cadenceSeventh[1]?.allNotes ?? [],
-    });
-
-    return entries;
-  }, [props.selectedKey, props.mode, props.presetId, props.allowInversions]);
+    return buildCommonChords(props.selectedKey, policy);
+  }, [props.selectedKey, props.presetId, props.allowInversions]);
 
   const dismissBanner = () => {
     setBannerDismissed(true);
