@@ -30,6 +30,7 @@ let masterGain: GainNode | null = null;
 let compressor: DynamicsCompressorNode | null = null;
 let dryGain: GainNode | null = null;
 let wetGain: GainNode | null = null;
+let reverbHPF: BiquadFilterNode | null = null;
 let reverbLPF: BiquadFilterNode | null = null;
 let convolver: ConvolverNode | null = null;
 
@@ -50,7 +51,7 @@ function getAudioContextClass(): typeof AudioContext | null {
   return w.AudioContext ?? w.webkitAudioContext ?? null;
 }
 
-function buildImpulseResponse(ctx: AudioContext, durationSec = 1.65, decay = 3.2): AudioBuffer {
+function buildImpulseResponse(ctx: AudioContext, durationSec = 0.95, decay = 3.8): AudioBuffer {
   const sr = ctx.sampleRate;
   const length = Math.floor(sr * durationSec);
   const impulse = ctx.createBuffer(2, length, sr);
@@ -90,31 +91,37 @@ function ensureAudioGraph(): AudioContext | null {
     bufferCache.clear();
 
     compressor = audioCtx.createDynamicsCompressor();
-    compressor.threshold.value = -15;
-    compressor.knee.value = 18;
-    compressor.ratio.value = 3.5;
+    compressor.threshold.value = -6;
+    compressor.knee.value = 12;
+    compressor.ratio.value = 2.5;
     compressor.attack.value = 0.005;
-    compressor.release.value = 0.2;
+    compressor.release.value = 0.18;
 
     masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.9;
+    masterGain.gain.value = 0.92;
 
     dryGain = audioCtx.createGain();
-    dryGain.gain.value = 0.86;
+    dryGain.gain.value = 0.92;
 
     wetGain = audioCtx.createGain();
-    wetGain.gain.value = 0.24;
+    wetGain.gain.value = 0.11;
+
+    reverbHPF = audioCtx.createBiquadFilter();
+    reverbHPF.type = "highpass";
+    reverbHPF.frequency.value = 280;
+    reverbHPF.Q.value = 0.7;
 
     reverbLPF = audioCtx.createBiquadFilter();
     reverbLPF.type = "lowpass";
-    reverbLPF.frequency.value = 2500;
+    reverbLPF.frequency.value = 4500;
     reverbLPF.Q.value = 0.6;
 
     convolver = audioCtx.createConvolver();
     convolver.buffer = buildImpulseResponse(audioCtx);
 
     dryGain.connect(compressor);
-    wetGain.connect(reverbLPF);
+    wetGain.connect(reverbHPF);
+    reverbHPF.connect(reverbLPF);
     reverbLPF.connect(convolver);
     convolver.connect(compressor);
     compressor.connect(masterGain);
@@ -212,7 +219,7 @@ function triggerBufferedVoice(
 
   const vel = clamp(velocity, 0.08, 1);
   const pan = clamp((midi - 60) / 38, -0.45, 0.45);
-  const release = preset === "strings" || preset === "pad" ? 0.5 : 0.35;
+  const release = preset === "strings" || preset === "pad" ? 0.22 : 0.14;
   const endTime = startTime + Math.min(buf.duration, duration + release);
 
   const voiceGain = ctx.createGain();
@@ -280,7 +287,7 @@ export async function playEvents(
         midi,
         baseNow + event.time,
         event.duration,
-        event.velocity * polyScale * 1.25,
+        event.velocity * polyScale * 1.05,
         activeVoices,
         false
       );
@@ -309,7 +316,7 @@ export async function playChord(
       midi,
       baseNow,
       duration,
-      velocity * polyScale * 1.25,
+      velocity * polyScale * 1.05,
       activeVoices,
       false
     );
@@ -388,6 +395,7 @@ export function dispose(): void {
   compressor = null;
   dryGain = null;
   wetGain = null;
+  reverbHPF = null;
   reverbLPF = null;
   convolver = null;
 }

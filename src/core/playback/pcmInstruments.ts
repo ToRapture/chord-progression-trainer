@@ -8,6 +8,14 @@ function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
+function softLimit(x: number, threshold = 0.9): number {
+  const ax = Math.abs(x);
+  if (ax <= threshold) return x;
+  const excess = ax - threshold;
+  const limited = threshold + (1 - threshold) * Math.tanh(excess / (1 - threshold));
+  return x < 0 ? -limited : limited;
+}
+
 // Fast 4096-entry sine lookup table for high-speed polyphonic synthesis
 const LUT_SIZE = 4096;
 const LUT_MASK = LUT_SIZE - 1;
@@ -37,7 +45,7 @@ function createRng(seed: number): () => number {
 function applyBiquadInPlace(
   buf: Float32Array,
   sampleRate: number,
-  type: "lowpass" | "bandpass" | "peaking",
+  type: "lowpass" | "highpass" | "bandpass" | "peaking",
   freq: number,
   Q: number,
   gainDb = 0
@@ -60,6 +68,13 @@ function applyBiquadInPlace(
     b0 = (1 - cosW0) / 2;
     b1 = 1 - cosW0;
     b2 = (1 - cosW0) / 2;
+    a0 = 1 + alpha;
+    a1 = -2 * cosW0;
+    a2 = 1 - alpha;
+  } else if (type === "highpass") {
+    b0 = (1 + cosW0) / 2;
+    b1 = -(1 + cosW0);
+    b2 = (1 + cosW0) / 2;
     a0 = 1 + alpha;
     a1 = -2 * cosW0;
     a2 = 1 - alpha;
@@ -116,36 +131,29 @@ function renderGrandPiano(
   // Measured grand piano inharmonicity coefficient B
   const B = 0.00006 * Math.pow(2, (midi - 36) / 12);
   const pitchFactor = clamp((84 - midi) / 48, 0.35, 1.5);
-  const rolloffExp = 1.55 + (1 - vel) * 0.45;
+  const rolloffExp = 1.24 + (1 - vel) * 0.35;
 
-  const numPartials = Math.min(16, Math.floor(maxFreq / f0));
-  const attackSamples = Math.max(1, Math.floor(0.0045 * sampleRate));
+  const numPartials = Math.min(18, Math.floor(maxFreq / f0));
+  const attackSamples = Math.max(1, Math.floor(0.0022 * sampleRate));
 
   for (let k = 1; k <= numPartials; k++) {
     const fk = f0 * k * Math.sqrt(1 + B * k * k);
     if (fk >= maxFreq) break;
 
     const strikeComb = 0.25 + 0.75 * Math.abs(Math.sin(k * Math.PI * 0.125));
-    const formant = 1.0 + 0.35 * Math.exp(-Math.pow((fk - 340) / 280, 2));
-    const bodyBoost = k === 1 ? 1.25 : k === 2 ? 1.1 : 1.0;
     const amp =
-      (1 / Math.pow(k, rolloffExp)) *
-      Math.exp(-k * 0.12) *
-      strikeComb *
-      formant *
-      bodyBoost;
+      (1 / Math.pow(k, rolloffExp)) * Math.exp(-k * 0.055) * strikeComb;
 
-    // Felt-hammer physics: upper partials sparkle briefly then melt into warm fundamental
-    const tauPrompt = Math.max(0.035, (0.28 * pitchFactor) / Math.pow(k, 1.3));
-    const tauAfter = Math.max(0.12, (3.2 * pitchFactor) / Math.pow(k, 1.45));
-    const promptWeight = k <= 2 ? 0.4 : 0.72;
+    const tauPrompt = Math.max(0.04, (0.26 * pitchFactor) / Math.pow(k, 1.15));
+    const tauAfter = Math.max(0.14, (3.4 * pitchFactor) / Math.pow(k, 1.38));
+    const promptWeight = k <= 2 ? 0.38 : 0.76;
     const afterWeight = 1 - promptWeight;
 
     const decay1 = Math.exp(-1 / (tauPrompt * sampleRate));
     const decay2 = Math.exp(-1 / (tauAfter * sampleRate));
 
-    // Dual-polarization unison beating (~±0.9 cents)
-    const detune = Math.pow(2, 0.9 / 1200);
+    // Tighter unison mistuning (±0.65 cents) so chords stay crystal-clear & focused
+    const detune = Math.pow(2, 0.65 / 1200);
     const wA = (TWO_PI * fk * detune) / sampleRate;
     const wB = (TWO_PI * (fk / detune)) / sampleRate;
 
@@ -156,8 +164,8 @@ function renderGrandPiano(
 
     let reA = 1;
     let imA = 0;
-    let reB = Math.cos(k * 0.7);
-    let imB = Math.sin(k * 0.7);
+    let reB = Math.cos(k * 0.5);
+    let imB = Math.sin(k * 0.5);
 
     let env1 = promptWeight * amp;
     let env2 = afterWeight * amp;
@@ -182,40 +190,35 @@ function renderGrandPiano(
     }
   }
 
-  // Round, warm felt-hammer transient
+  // Clean acoustic felt-on-string transient (7ms felt click + 15ms wood body tap)
   const rng = createRng(midi * 7919 + 17);
-  const knockLen = Math.min(nSamples, Math.floor(0.025 * sampleRate));
+  const knockLen = Math.min(nSamples, Math.floor(0.018 * sampleRate));
   const noiseBuf = new Float32Array(knockLen);
   for (let i = 0; i < knockLen; i++) {
     const t = i / sampleRate;
-    const env = Math.exp(-t / 0.0045) * (1 - Math.exp(-t / 0.001));
+    const env = Math.exp(-t / 0.0022) * (1 - Math.exp(-t / 0.0005));
     noiseBuf[i] = rng() * env;
   }
-  applyBiquadInPlace(noiseBuf, sampleRate, "lowpass", 950 + vel * 550, 0.7);
+  applyBiquadInPlace(noiseBuf, sampleRate, "bandpass", 1800 + vel * 1000, 1.1);
 
   let phase = 0;
   for (let i = 0; i < knockLen; i++) {
     const t = i / sampleRate;
-    const fKnock = 125 - (67 * t) / 0.025;
+    const fKnock = 165 - (93 * t) / 0.018;
     phase += (TWO_PI * fKnock) / sampleRate;
-    const wood = Math.sin(phase) * Math.exp(-t / 0.0065) * 0.065 * vel;
-    out[i] = out[i]! + noiseBuf[i]! * 0.09 * vel + wood;
+    const wood = Math.sin(phase) * Math.exp(-t / 0.0045) * 0.05 * vel;
+    out[i] = out[i]! + noiseBuf[i]! * 0.075 * vel + wood;
   }
 
-  // Warm grand piano soundboard EQ
-  applyBiquadInPlace(out, sampleRate, "peaking", 200, 0.85, 3.0);
-  applyBiquadInPlace(out, sampleRate, "peaking", 1500, 1.1, -2.5);
-  applyBiquadInPlace(
-    out,
-    sampleRate,
-    "lowpass",
-    clamp(f0 * (5.2 + vel * 2.5), 1650, 3800),
-    0.6
-  );
+  // Studio Piano Anti-Mud EQ (open, transparent, defined)
+  applyBiquadInPlace(out, sampleRate, "highpass", 52, 0.7);
+  applyBiquadInPlace(out, sampleRate, "peaking", 280, 1.0, -2.2);
+  applyBiquadInPlace(out, sampleRate, "peaking", 2500, 0.9, 1.8);
+  applyBiquadInPlace(out, sampleRate, "lowpass", clamp(f0 * 12, 4600, 9200), 0.65);
 
-  const scale = 0.44 * vel;
+  const scale = 0.38 * vel;
   for (let i = 0; i < nSamples; i++) {
-    out[i] = Math.tanh(out[i]! * scale);
+    out[i] = softLimit(out[i]! * scale, 0.9);
   }
 
   return out;
@@ -232,28 +235,27 @@ function renderKarplusGuitar(
   const f0 = midiToFreq(midi);
   const vel = clamp(velocity, 0.1, 1);
 
-  // Natural acoustic/clean guitar sustain T60 (3.4s - 6.0s)
-  const T60 = clamp(5.2 - (midi - 45) * 0.045, 3.4, 6.0);
+  // Natural acoustic/clean guitar sustain T60 (3.2s - 5.8s)
+  const T60 = clamp(5.0 - (midi - 45) * 0.04, 3.2, 5.8);
   const g = Math.pow(10, -3 / (T60 * f0));
 
-  // String damping lowpass (0.16..0.30) mellows bright overtones while fundamental rings
+  // Crisp yet warm string damping (0.10..0.22)
   const totalDelay = sampleRate / f0;
-  const s = clamp(0.18 + (midi - 48) * 0.004, 0.16, 0.3);
+  const s = clamp(0.11 + (midi - 48) * 0.003, 0.1, 0.22);
   const exactN = Math.max(2, totalDelay - s);
   const N = Math.floor(exactN);
   const delta = exactN - N;
   const allpassC = (1 - delta) / (1 + delta);
 
-  // Smooth warm finger/pick excitation (two lowpass passes)
+  // Single smooth lowpass on pluck noise for crisp acoustic sparkle without harshness
   const rng = createRng(midi * 4099 + 31);
   const rawNoise = new Float32Array(N);
-  const fadeSamples = Math.max(1, Math.floor(0.002 * sampleRate));
+  const fadeSamples = Math.max(1, Math.floor(0.0018 * sampleRate));
   for (let i = 0; i < N; i++) {
     const fade = i < fadeSamples ? i / fadeSamples : 1;
     rawNoise[i] = rng() * fade;
   }
-  const pluckCutoff = clamp(1350 + vel * 900, 1200, 2300);
-  applyBiquadInPlace(rawNoise, sampleRate, "lowpass", pluckCutoff, 0.7);
+  const pluckCutoff = clamp(2200 + vel * 1400, 2000, 3800);
   applyBiquadInPlace(rawNoise, sampleRate, "lowpass", pluckCutoff, 0.7);
 
   const pickOffset = Math.max(1, Math.floor(N * 0.2));
@@ -284,7 +286,7 @@ function renderKarplusGuitar(
     if (idx >= N) idx = 0;
   }
 
-  // Acoustic guitar wooden body resonance (102Hz Helmholtz + 215Hz top plate)
+  // Subtle acoustic guitar wooden body resonance
   const body1 = new Float32Array(out);
   applyBiquadInPlace(body1, sampleRate, "bandpass", 102, 2.2);
   const body2 = new Float32Array(out);
@@ -295,21 +297,22 @@ function renderKarplusGuitar(
     const a = Math.abs(out[i]!);
     if (a > peak) peak = a;
   }
-  const norm = (0.5 * vel) / peak;
-  const attackFade = Math.max(1, Math.floor(0.0025 * sampleRate));
+  const norm = (0.46 * vel) / peak;
+  const attackFade = Math.max(1, Math.floor(0.002 * sampleRate));
 
   for (let i = 0; i < nSamples; i++) {
     const att = i < attackFade ? i / attackFade : 1;
-    out[i] = (out[i]! + body1[i]! * 0.22 + body2[i]! * 0.16) * norm * att;
+    out[i] = (out[i]! + body1[i]! * 0.16 + body2[i]! * 0.12) * norm * att;
   }
 
-  // Warm guitar body EQ removing any metallic twang
-  applyBiquadInPlace(out, sampleRate, "peaking", 115, 1.0, 3.0);
-  applyBiquadInPlace(out, sampleRate, "peaking", 2200, 1.1, -2.5);
-  applyBiquadInPlace(out, sampleRate, "lowpass", 2750, 0.65);
+  // Studio Anti-Mud Guitar EQ
+  applyBiquadInPlace(out, sampleRate, "highpass", 72, 0.7);
+  applyBiquadInPlace(out, sampleRate, "peaking", 300, 1.0, -1.8);
+  applyBiquadInPlace(out, sampleRate, "peaking", 2900, 1.0, 1.5);
+  applyBiquadInPlace(out, sampleRate, "lowpass", 5400, 0.65);
 
   for (let i = 0; i < nSamples; i++) {
-    out[i] = Math.tanh(out[i]!);
+    out[i] = softLimit(out[i]!, 0.9);
   }
 
   return out;
@@ -325,11 +328,11 @@ function renderOrchestralStrings(
   const out = new Float32Array(nSamples);
   const f0 = midiToFreq(midi);
   const vel = clamp(velocity, 0.1, 1);
-  const maxFreq = Math.min(2800, sampleRate * 0.4);
+  const maxFreq = Math.min(4400, sampleRate * 0.4);
 
-  const voiceDetunes = [-11, -3.5, 3.5, 11];
+  const voiceDetunes = [-9, -3, 3, 9];
   const vibRates = [5.0, 5.2, 5.4, 5.1];
-  const numHarmonics = Math.min(10, Math.floor(maxFreq / f0));
+  const numHarmonics = Math.min(12, Math.floor(maxFreq / f0));
 
   for (let vIdx = 0; vIdx < voiceDetunes.length; vIdx++) {
     const detune = Math.pow(2, voiceDetunes[vIdx]! / 1200);
@@ -342,7 +345,7 @@ function renderOrchestralStrings(
     for (let k = 0; k < numHarmonics; k++) {
       const h = k + 1;
       phases[k] = (vIdx * 0.9 + h * 0.5) % TWO_PI;
-      amps[k] = (1 / Math.pow(h, 1.15)) * (h % 2 === 1 ? 1.0 : 0.78);
+      amps[k] = (1 / Math.pow(h, 1.12)) * (h % 2 === 1 ? 1.0 : 0.78);
     }
 
     const baseRadPerSample = (TWO_PI * vf0) / sampleRate;
@@ -352,7 +355,7 @@ function renderOrchestralStrings(
 
     for (let i = 0; i < nSamples; i++) {
       const vibRamp = i <= rampStart ? 0 : Math.min(1, (i - rampStart) / rampLen);
-      const vibCents = 7.0 * vibRamp * fastSin(vibRadPerSample * i + vibPhaseOffset);
+      const vibCents = 6.5 * vibRamp * fastSin(vibRadPerSample * i + vibPhaseOffset);
       const vibFactor = 1 + vibCents * 0.00057762;
       const baseInc = baseRadPerSample * vibFactor;
 
@@ -366,20 +369,21 @@ function renderOrchestralStrings(
     }
   }
 
-  // Bowed attack swell (0.25s)
-  const attackSamples = Math.max(1, Math.floor(0.25 * sampleRate));
+  // Bowed attack swell (0.20s)
+  const attackSamples = Math.max(1, Math.floor(0.2 * sampleRate));
   for (let i = 0; i < attackSamples && i < nSamples; i++) {
     const x = i / attackSamples;
     out[i] = out[i]! * (x * x * (3 - 2 * x));
   }
 
-  applyBiquadInPlace(out, sampleRate, "peaking", 270, 1.0, 3.0);
-  applyBiquadInPlace(out, sampleRate, "peaking", 1750, 1.2, -2.5);
-  applyBiquadInPlace(out, sampleRate, "lowpass", 2600, 0.7);
+  applyBiquadInPlace(out, sampleRate, "highpass", 70, 0.7);
+  applyBiquadInPlace(out, sampleRate, "peaking", 340, 1.0, -1.5);
+  applyBiquadInPlace(out, sampleRate, "peaking", 2800, 0.9, 1.2);
+  applyBiquadInPlace(out, sampleRate, "lowpass", 4400, 0.7);
 
   const scale = 0.34 * vel;
   for (let i = 0; i < nSamples; i++) {
-    out[i] = Math.tanh(out[i]! * scale);
+    out[i] = softLimit(out[i]! * scale, 0.9);
   }
 
   return out;
@@ -395,9 +399,9 @@ function renderWarmPad(
   const out = new Float32Array(nSamples);
   const f0 = midiToFreq(midi);
   const vel = clamp(velocity, 0.1, 1);
-  const maxFreq = Math.min(2400, sampleRate * 0.4);
+  const maxFreq = Math.min(2800, sampleRate * 0.4);
 
-  const detunes = [-10, -4, 4, 10];
+  const detunes = [-9, -3.5, 3.5, 9];
   const numHarmonics = Math.min(10, Math.floor(maxFreq / f0));
 
   for (let vIdx = 0; vIdx < detunes.length; vIdx++) {
@@ -405,7 +409,7 @@ function renderWarmPad(
     for (let k = 1; k <= numHarmonics; k++) {
       const fk = vf0 * k;
       if (fk >= maxFreq) break;
-      const amp = (1 / Math.pow(k, 1.25)) * 0.25;
+      const amp = (1 / Math.pow(k, 1.22)) * 0.25;
       const w = (TWO_PI * fk) / sampleRate;
       const cosW = Math.cos(w);
       const sinW = Math.sin(w);
@@ -425,21 +429,23 @@ function renderWarmPad(
   const wSub = (TWO_PI * (f0 * 0.5)) / sampleRate;
   const wAir = (TWO_PI * Math.min(maxFreq, f0 * 2)) / sampleRate;
   const wBreath = (TWO_PI * 0.25) / sampleRate;
-  const swellSamples = Math.max(1, Math.floor(0.28 * sampleRate));
+  const swellSamples = Math.max(1, Math.floor(0.26 * sampleRate));
 
   for (let i = 0; i < nSamples; i++) {
     const swell = i < swellSamples ? i / swellSamples : 1;
-    const breath = 0.85 + 0.15 * fastSin(wBreath * i);
-    const sub = fastSin(wSub * i) * 0.28;
-    const air = fastSin(wAir * i) * 0.08;
+    const breath = 0.88 + 0.12 * fastSin(wBreath * i);
+    const sub = fastSin(wSub * i) * 0.14;
+    const air = fastSin(wAir * i) * 0.1;
     out[i] = (out[i]! + sub + air) * swell * swell * breath;
   }
 
-  applyBiquadInPlace(out, sampleRate, "lowpass", clamp(f0 * 2.6, 550, 1700), 0.9);
+  applyBiquadInPlace(out, sampleRate, "highpass", 85, 0.7);
+  applyBiquadInPlace(out, sampleRate, "peaking", 280, 1.0, -2.0);
+  applyBiquadInPlace(out, sampleRate, "lowpass", clamp(f0 * 4.2, 1200, 2800), 0.8);
 
   const scale = 0.34 * vel;
   for (let i = 0; i < nSamples; i++) {
-    out[i] = Math.tanh(out[i]! * scale);
+    out[i] = softLimit(out[i]! * scale, 0.9);
   }
 
   return out;
@@ -465,32 +471,34 @@ function renderElectricPiano(
 
   const decayMain = Math.exp(-1 / (2.8 * sampleRate));
   const decay2 = Math.exp(-1 / (1.5 * sampleRate));
-  const decayTine = Math.exp(-1 / (0.11 * sampleRate));
-  const attackSamples = Math.max(1, Math.floor(0.004 * sampleRate));
+  const decayTine = Math.exp(-1 / (0.095 * sampleRate));
+  const attackSamples = Math.max(1, Math.floor(0.003 * sampleRate));
 
   let envMain = 1.0;
-  let env2 = 0.3;
-  let envTine = 0.12 * vel;
+  let env2 = 0.26;
+  let envTine = 0.16 * vel;
 
   for (let i = 0; i < nSamples; i++) {
     const att = i < attackSamples ? i / attackSamples : 1;
-    const tremolo = 0.92 + 0.08 * fastSin(wTrem * i);
+    const tremolo = 0.93 + 0.07 * fastSin(wTrem * i);
     const body =
       fastSin(w1 * i) * envMain +
       fastSin(w2 * i) * env2 +
-      fastSin(w3 * i) * env2 * 0.3;
+      fastSin(w3 * i) * env2 * 0.28;
     const tine = (fastSin(wTine1 * i) * 0.7 + fastSin(wTine2 * i) * 0.3) * envTine;
 
-    out[i] = (body + tine) * att * tremolo * 0.42 * vel;
+    out[i] = (body + tine) * att * tremolo * 0.4 * vel;
 
     envMain *= decayMain;
     env2 *= decay2;
     envTine *= decayTine;
   }
 
-  applyBiquadInPlace(out, sampleRate, "lowpass", 3200, 0.7);
+  applyBiquadInPlace(out, sampleRate, "highpass", 65, 0.7);
+  applyBiquadInPlace(out, sampleRate, "peaking", 260, 1.0, -1.5);
+  applyBiquadInPlace(out, sampleRate, "lowpass", 4800, 0.7);
   for (let i = 0; i < nSamples; i++) {
-    out[i] = Math.tanh(out[i]!);
+    out[i] = softLimit(out[i]!, 0.9);
   }
 
   return out;
@@ -522,11 +530,17 @@ export function applyHallReverbStereo(
   leftIn: Float32Array,
   rightIn: Float32Array,
   sampleRate: number,
-  wet = 0.24
+  wet = 0.12
 ): [Float32Array, Float32Array] {
   const n = Math.min(leftIn.length, rightIn.length);
   const leftOut = new Float32Array(n);
   const rightOut = new Float32Array(n);
+
+  // High-pass the reverb send at 280Hz so bass stays 100% tight & never muddies
+  const revInL = new Float32Array(leftIn);
+  const revInR = new Float32Array(rightIn);
+  applyBiquadInPlace(revInL, sampleRate, "highpass", 280, 0.7);
+  applyBiquadInPlace(revInR, sampleRate, "highpass", 280, 0.7);
 
   const scale = sampleRate / 44100;
   const combLengthsL = [1116, 1188, 1277, 1356].map((d) => Math.max(16, Math.round(d * scale)));
@@ -545,23 +559,24 @@ export function applyHallReverbStereo(
   const apL = makeCombs(allpassLengths);
   const apR = makeCombs(allpassLengths);
 
-  const feedback = 0.8;
-  const damp = 0.32;
-  const dry = 1 - wet * 0.35;
+  const feedback = 0.68;
+  const damp = 0.22;
+  const dry = 1 - wet * 0.2;
 
   const processChannel = (
-    input: Float32Array,
+    dryInput: Float32Array,
+    revInput: Float32Array,
     combs: ReturnType<typeof makeCombs>,
     allpasses: ReturnType<typeof makeCombs>,
     out: Float32Array
   ) => {
     for (let i = 0; i < n; i++) {
-      const x = input[i]!;
+      const rx = revInput[i]!;
       let sum = 0;
       for (const c of combs) {
         const y = c.buf[c.idx]!;
         c.lp = y * (1 - damp) + c.lp * damp;
-        c.buf[c.idx] = x + c.lp * feedback;
+        c.buf[c.idx] = rx + c.lp * feedback;
         c.idx++;
         if (c.idx >= c.buf.length) c.idx = 0;
         sum += y;
@@ -575,12 +590,12 @@ export function applyHallReverbStereo(
         if (ap.idx >= ap.buf.length) ap.idx = 0;
         sig = y;
       }
-      out[i] = x * dry + sig * wet;
+      out[i] = dryInput[i]! * dry + sig * wet;
     }
   };
 
-  processChannel(leftIn, combsL, apL, leftOut);
-  processChannel(rightIn, combsR, apR, rightOut);
+  processChannel(leftIn, revInL, combsL, apL, leftOut);
+  processChannel(rightIn, revInR, combsR, apR, rightOut);
 
   return [leftOut, rightOut];
 }

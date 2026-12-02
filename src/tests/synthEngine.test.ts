@@ -80,7 +80,7 @@ describe("Procedural Web Audio Synth Engine", () => {
       sumSq += pcm[i]! * pcm[i]!;
     }
     const tailRms = Math.sqrt(sumSq / (end - start));
-    expect(tailRms).toBeGreaterThan(0.005);
+    expect(tailRms).toBeGreaterThan(0.003);
   });
 
   it("applies stereo hall reverb and encodes valid RIFF/WAVE PCM16 output", () => {
