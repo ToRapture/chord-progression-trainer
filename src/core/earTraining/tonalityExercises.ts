@@ -170,12 +170,10 @@ export function generateScaleDegreeExercise(
   }
 
   const cadence = buildKeyEstablishmentCadence(key, 0.88);
-  const gap = 0.75;
-  const targetStart = cadence.endTime + gap;
 
   const targetNotes: ScheduledNote[] = answerDegrees.map((deg, idx) => ({
     midi: degreeToMidi(deg, key, 4),
-    time: targetStart + idx * 0.95,
+    time: idx * 0.95,
     duration: idx === answerDegrees.length - 1 ? 1.6 : 0.85,
     velocity: 0.88,
     track: "melody",
@@ -190,12 +188,12 @@ export function generateScaleDegreeExercise(
     title: "调内音级听辨（首调感）",
     prompt:
       count === 1
-        ? `先听一遍 ${key.tonic} ${modeZh(key.mode)} 的定调终止式，再听辨随后出现的目标音级。`
-        : `先听一遍 ${key.tonic} ${modeZh(key.mode)} 的定调终止式，再听辨随后出现的 2 音音级动机。`,
+        ? `可先点击「播放定调参考」建立 ${key.tonic} ${modeZh(key.mode)} 调性感，再点击「播放题目」听辨目标音级。`
+        : `可先点击「播放定调参考」建立 ${key.tonic} ${modeZh(key.mode)} 调性感，再点击「播放题目」听辨 2 音音级动机。`,
     key,
     difficulty,
     inputMode: count === 1 ? "solfege_single" : "solfege_sequence",
-    notes: [...cadence.notes, ...targetNotes],
+    notes: targetNotes,
     referenceNotes: cadence.notes,
     referenceLabel: cadence.label,
     droneNotes: [droneMidi],

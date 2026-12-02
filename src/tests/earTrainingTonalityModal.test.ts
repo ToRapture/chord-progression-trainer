@@ -18,7 +18,8 @@ describe("Ear Training - Tonality & Modal Engines", () => {
       for (const diff of [1, 2, 3, 4, 5]) {
         const ex = generateScaleDegreeExercise(key, diff);
         expect(ex.kind).toBe("scale_degree");
-        expect(ex.notes.length).toBeGreaterThan(0);
+        expect(ex.notes.length).toBe(ex.answerDegrees!.length);
+        expect(ex.notes[0]!.time).toBe(0);
         expect(ex.referenceNotes?.length).toBeGreaterThan(0);
         expect(ex.referenceLabel).toBeTruthy();
         expect(ex.droneNotes?.length).toBe(1);

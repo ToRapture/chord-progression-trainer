@@ -176,10 +176,7 @@ export function generateReharmonizationExercise(
   };
 
   const cadence = buildKeyEstablishmentCadence(key, 0.85);
-  const targetClip = buildReharmClip(target).map((n) => ({
-    ...n,
-    time: cadence.endTime + 0.65 + n.time,
-  }));
+  const targetClip = buildReharmClip(target);
 
   const choices: EarChoice[] = shuffle(
     pool.map((entry, i) => ({
@@ -203,7 +200,7 @@ export function generateReharmonizationExercise(
     key,
     difficulty,
     inputMode: "choice",
-    notes: [...cadence.notes, ...targetClip],
+    notes: targetClip,
     referenceNotes: cadence.notes,
     referenceLabel: cadence.label,
     choices,
