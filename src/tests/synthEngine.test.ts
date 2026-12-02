@@ -20,13 +20,15 @@ describe("Procedural Web Audio Synth Engine", () => {
     expect(midiToFreq(57)).toBeCloseTo(220, 5);
   });
 
-  it("supports switching between all 4 procedural timbres", () => {
-    setSynthPreset("electric_piano");
-    expect(getSynthPreset()).toBe("electric_piano");
-    setSynthPreset("pad");
-    expect(getSynthPreset()).toBe("pad");
+  it("supports switching between all 5 procedural timbres", () => {
+    setSynthPreset("strings");
+    expect(getSynthPreset()).toBe("strings");
     setSynthPreset("guitar");
     expect(getSynthPreset()).toBe("guitar");
+    setSynthPreset("pad");
+    expect(getSynthPreset()).toBe("pad");
+    setSynthPreset("electric_piano");
+    expect(getSynthPreset()).toBe("electric_piano");
     setSynthPreset("piano");
     expect(getSynthPreset()).toBe("piano");
   });

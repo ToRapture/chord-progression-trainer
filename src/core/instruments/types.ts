@@ -1,4 +1,4 @@
-export type InstrumentPresetId = "piano" | "electric_piano" | "pad" | "guitar";
+export type InstrumentPresetId = "piano" | "strings" | "guitar" | "pad" | "electric_piano";
 
 export type Articulation =
   | "block"
