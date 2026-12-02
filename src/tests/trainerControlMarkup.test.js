@@ -6,7 +6,7 @@ const appSource = readFileSync(new URL("../app/App.tsx", import.meta.url), "utf8
 describe("trainer control markup", () => {
   it("renders difficulty, tempo, and choices controls as selects", () => {
     const controlBlock = appSource.slice(
-      appSource.indexOf("<label>Difficulty Min</label>"),
+      appSource.indexOf("<label>最低难度</label>"),
       appSource.indexOf("<button className=\"btn btn-primary\" onClick={props.onGenerateExercise}")
     );
 

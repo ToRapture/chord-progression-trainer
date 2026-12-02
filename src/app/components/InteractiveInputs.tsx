@@ -103,7 +103,7 @@ export function SolfegePad({
           })}
         </div>
       )}
-      <div className="solfege-hint">Tip: Use keyboard keys 1–7, Backspace, Enter</div>
+      <div className="solfege-hint">提示：可使用键盘 1–7、退格键 (Backspace)、回车键 (Enter) 快捷作答</div>
     </div>
   );
 }
@@ -156,7 +156,7 @@ export function DegreeSequenceStrip({
             onClick={onUndo}
             disabled={entered.length === 0}
           >
-            Undo
+            撤销
           </button>
           <button
             type="button"
@@ -164,7 +164,7 @@ export function DegreeSequenceStrip({
             onClick={onClear}
             disabled={entered.length === 0}
           >
-            Clear
+            清空
           </button>
         </div>
       )}

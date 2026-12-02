@@ -263,7 +263,7 @@ export function App() {
     setFeedback({
       correct: result.isCorrect,
       explanation: exercise.explanation + (selectedChoice && !result.isCorrect
-        ? ` You selected: ${selectedChoice.label}`
+        ? ` 你选择了：${selectedChoice.label}`
         : ""),
     });
     setShowChoices(true);
@@ -290,19 +290,19 @@ export function App() {
   return (
     <>
       <header className="app-header">
-        <h1>Chord Progression Trainer</h1>
+        <h1>和弦与练耳训练器</h1>
         <nav className="tab-nav">
           <button className={`tab-btn ${tab === "trainer" ? "active" : ""}`} onClick={() => setTab("trainer")}>
-            Trainer
+            和弦进行
           </button>
           <button className={`tab-btn ${tab === "studio" ? "active" : ""}`} onClick={() => setTab("studio")}>
-            Ear Studio
+            视唱练耳
           </button>
           <button className={`tab-btn ${tab === "library" ? "active" : ""}`} onClick={() => setTab("library")}>
-            Library
+            进行曲库
           </button>
           <button className={`tab-btn ${tab === "debug" ? "active" : ""}`} onClick={() => setTab("debug")}>
-            Debug
+            调试视图
           </button>
         </nav>
       </header>
@@ -475,26 +475,36 @@ function TrainerPage(props: TrainerPageProps) {
           <div className="mute-banner-body">
             <span className="mute-banner-icon">&#x1F507;</span>
             <span>
-              If you can't hear sound, check that your device's <strong>mute/silent switch</strong> is off.
+              如果听不到声音，请确认设备侧面的<strong>静音开关</strong>已关闭。
             </span>
           </div>
-          <button className="mute-banner-close" onClick={dismissBanner} aria-label="Dismiss">
+          <button className="mute-banner-close" onClick={dismissBanner} aria-label="关闭提示">
             &times;
           </button>
         </div>
       )}
       <div className="panel">
-        <div className="panel-title">Settings</div>
+        <div className="panel-header-row">
+          <div className="panel-title">训练设置</div>
+          <div className="score-display">
+            <span>
+              得分：<span className="score-value">{props.score.correct}</span>/{props.score.total}
+            </span>
+            <span>
+              正确率：<span className="score-value">{props.score.percentage}%</span>
+            </span>
+          </div>
+        </div>
         <div className="control-row">
           <div className="control-group">
-            <label>Mode</label>
+            <label>调式</label>
             <select value={props.mode} onChange={(e) => props.onModeChange(e.target.value as Mode)}>
-              <option value="major">Major</option>
-              <option value="minor">Minor</option>
+              <option value="major">大调</option>
+              <option value="minor">小调</option>
             </select>
           </div>
           <div className="control-group">
-            <label>Key</label>
+            <label>主音调性</label>
             <select
               value={keyId(props.selectedKey)}
               onChange={(e) => {
@@ -510,57 +520,58 @@ function TrainerPage(props: TrainerPageProps) {
             </select>
           </div>
           <div className="control-group">
-            <label>Exercise Type</label>
+            <label>练习题型</label>
             <select value={props.exerciseType} onChange={(e) => props.onExerciseTypeChange(e.target.value as ExerciseType)}>
-              <option value="identify_progression">Identify Progression</option>
-              <option value="fill_missing_chord">Fill Missing Chord</option>
-              <option value="detect_replacement">Detect Replacement</option>
+              <option value="identify_progression">听辨和弦进行</option>
+              <option value="fill_missing_chord">和弦填空</option>
+              <option value="detect_replacement">和弦替换检测</option>
             </select>
           </div>
           <div className="control-group">
-            <label>Instrument</label>
+            <label>乐器音色</label>
             <select
               value={props.presetId}
               onChange={(e) => props.onPresetIdChange(e.target.value as InstrumentPresetId)}
             >
-              <option value="piano">Acoustic Piano</option>
-              <option value="electric_piano">Electric Piano</option>
-              <option value="pad">Warm Pad</option>
-              <option value="guitar">Plucked Guitar</option>
+              <option value="piano">钢琴</option>
+              <option value="strings">弦乐</option>
+              <option value="guitar">吉他</option>
+              <option value="pad">合成器 Pad</option>
+              <option value="electric_piano">电钢</option>
             </select>
           </div>
           <div className="control-group">
-            <label>Texture</label>
+            <label>伴奏织体</label>
             <select
               value={props.texture}
               onChange={(e) => props.onTextureChange(e.target.value as TextureStyle)}
             >
-              <option value="block">Block Chords</option>
-              <option value="pop_groove">Pop Groove</option>
-              <option value="arpeggio_up">Arpeggio Up</option>
-              <option value="arpeggio_down">Arpeggio Down</option>
-              <option value="strum_down">Strum</option>
+              <option value="block">柱式和弦</option>
+              <option value="pop_groove">流行切分</option>
+              <option value="arpeggio_up">上行琶音</option>
+              <option value="arpeggio_down">下行琶音</option>
+              <option value="strum_down">吉他扫弦</option>
             </select>
           </div>
           <div className="control-group">
-            <label>Sound Engine</label>
+            <label>音源引擎</label>
             <select
               value={props.soundEngine}
               onChange={(e) => props.onSoundEngineChange(e.target.value as SoundEngine)}
             >
-              <option value="synth">Web Audio Synth</option>
-              <option value="midi">MIDI Output</option>
+              <option value="synth">Web Audio 合成器</option>
+              <option value="midi">MIDI 输出</option>
             </select>
           </div>
           <div className="control-group">
-            <label>Inversions</label>
+            <label>允许转位</label>
             <label className="checkbox-label">
               <input
                 type="checkbox"
                 checked={props.allowInversions}
                 onChange={(e) => props.onAllowInversionsChange(e.target.checked)}
               />
-              <span>Allow</span>
+              <span>开启</span>
             </label>
           </div>
           {props.soundEngine === "midi" && props.midiWarning && (
@@ -570,7 +581,7 @@ function TrainerPage(props: TrainerPageProps) {
           )}
           {props.soundEngine === "midi" && props.midiOutputs.length > 0 && (
             <div className="control-group">
-              <label>MIDI Port</label>
+              <label>MIDI 端口</label>
               <select
                 value={props.midiOutputId ?? ""}
                 onChange={(e) => props.onMidiOutputChange(e.target.value)}
@@ -584,20 +595,20 @@ function TrainerPage(props: TrainerPageProps) {
             </div>
           )}
           <div className="control-group">
-            <label>Group</label>
+            <label>进行分组</label>
             <select value={props.progressionGroup} onChange={(e) => props.onProgressionGroupChange(e.target.value)}>
-              <option value="all">All</option>
-              <option value="majorBasic">Major Basic</option>
-              <option value="minorBasic">Minor Basic</option>
-              <option value="pop">Pop</option>
-              <option value="jazzBasic">Jazz Basic</option>
+              <option value="all">全部</option>
+              <option value="majorBasic">大调基础</option>
+              <option value="minorBasic">小调基础</option>
+              <option value="pop">流行进行</option>
+              <option value="jazzBasic">爵士基础</option>
             </select>
           </div>
         </div>
 
-        <div className="control-row" style={{ marginTop: "0.75rem" }}>
+        <div className="control-row" style={{ marginTop: "0.85rem" }}>
           <div className="control-group">
-            <label>Difficulty Min</label>
+            <label>最低难度</label>
             <select
               value={props.difficultyMin}
               onChange={(e) => props.onDifficultyMinChange(Number(e.target.value))}
@@ -608,7 +619,7 @@ function TrainerPage(props: TrainerPageProps) {
             </select>
           </div>
           <div className="control-group">
-            <label>Difficulty Max</label>
+            <label>最高难度</label>
             <select
               value={props.difficultyMax}
               onChange={(e) => props.onDifficultyMaxChange(Number(e.target.value))}
@@ -619,7 +630,7 @@ function TrainerPage(props: TrainerPageProps) {
             </select>
           </div>
           <div className="control-group">
-            <label>Tempo (BPM)</label>
+            <label>速度 (BPM)</label>
             <select
               value={props.tempo}
               onChange={(e) => props.onTempoChange(Number(e.target.value))}
@@ -630,7 +641,7 @@ function TrainerPage(props: TrainerPageProps) {
             </select>
           </div>
           <div className="control-group">
-            <label>Choices</label>
+            <label>选项数量</label>
             <select
               value={props.choiceCount}
               onChange={(e) => props.onChoiceCountChange(Number(e.target.value))}
@@ -641,28 +652,19 @@ function TrainerPage(props: TrainerPageProps) {
             </select>
           </div>
           <button className="btn btn-primary" onClick={props.onGenerateExercise}>
-            Generate Exercise
+            生成练习
           </button>
-        </div>
-
-        <div className="score-display" style={{ marginTop: "0.75rem" }}>
-          <span>
-            Score: <span className="score-value">{props.score.correct}</span>/{props.score.total}
-          </span>
-          <span>
-            Rate: <span className="score-value">{props.score.percentage}%</span>
-          </span>
         </div>
       </div>
 
       <div className="panel">
-        <div className="panel-title">Common Chords</div>
-        <div className="toggle-row">
+        <div className="panel-header-row">
+          <div className="panel-title">常用顺阶和弦</div>
           <button
             className={`toggle-btn ${showCommonChords ? "active" : ""}`}
             onClick={() => setShowCommonChords(!showCommonChords)}
           >
-            {showCommonChords ? "Hide" : "Show"}
+            {showCommonChords ? "收起" : "展开"}
           </button>
         </div>
         {showCommonChords && (
@@ -693,7 +695,7 @@ function TrainerPage(props: TrainerPageProps) {
       {props.exercise && (
         <>
           <div className="panel">
-            <div className="panel-title">Exercise</div>
+            <div className="panel-title">练习题目</div>
             <div className="exercise-prompt">{props.exercise.prompt}</div>
 
             {props.exercise.type === "identify_progression" && (
@@ -702,7 +704,7 @@ function TrainerPage(props: TrainerPageProps) {
                   className={`toggle-btn ${props.showRoman ? "active" : ""}`}
                   onClick={() => props.onShowRomanChange(!props.showRoman)}
                 >
-                  {props.showRoman ? "Hide" : "Show"} Progression
+                  {props.showRoman ? "隐藏进行" : "显示进行"}
                 </button>
               </div>
             )}
@@ -731,16 +733,16 @@ function TrainerPage(props: TrainerPageProps) {
 
             <div className="progression-actions">
               <button className="btn btn-primary" onClick={props.onPlay} disabled={props.isPlaying}>
-                {props.isPlaying ? "Playing..." : "Play"}
+                {props.isPlaying ? "播放中..." : "播放"}
               </button>
               <button className="btn btn-danger" onClick={props.onStop}>
-                Stop
+                停止
               </button>
             </div>
           </div>
 
           <div className="panel">
-            <div className="panel-title">Answer</div>
+            <div className="panel-title">作答区</div>
 
             {!props.feedback && (
               <div className="toggle-row">
@@ -748,7 +750,7 @@ function TrainerPage(props: TrainerPageProps) {
                   className={`toggle-btn ${props.showChoices ? "active" : ""}`}
                   onClick={() => props.onShowChoicesChange(!props.showChoices)}
                 >
-                  {props.showChoices ? "Hide" : "Show"} Choices
+                  {props.showChoices ? "隐藏选项" : "显示选项"}
                 </button>
               </div>
             )}
@@ -800,7 +802,7 @@ function TrainerPage(props: TrainerPageProps) {
                             }}
                             disabled={props.isPlaying}
                           >
-                            {props.isPlaying ? "Playing..." : "Play"}
+                            {props.isPlaying ? "播放中..." : "试听"}
                           </button>
                           <button
                             className="btn btn-danger btn-sm"
@@ -809,7 +811,7 @@ function TrainerPage(props: TrainerPageProps) {
                               props.onStop();
                             }}
                           >
-                            Stop
+                            停止
                           </button>
                         </div>
                       </div>
@@ -822,7 +824,7 @@ function TrainerPage(props: TrainerPageProps) {
             {props.selectedChoiceId && !props.feedback && (
               <div className="progression-actions">
                 <button className="btn btn-primary" onClick={props.onSubmitAnswer}>
-                  Submit Answer
+                  提交答案
                 </button>
               </div>
             )}
@@ -831,7 +833,7 @@ function TrainerPage(props: TrainerPageProps) {
           {props.feedback && (
             <div className={`feedback-panel ${props.feedback.correct ? "correct" : "incorrect"}`}>
               <div className={`feedback-title ${props.feedback.correct ? "correct" : "incorrect"}`}>
-                {props.feedback.correct ? "Correct!" : "Incorrect"}
+                {props.feedback.correct ? "回答正确！" : "回答错误"}
               </div>
               <div className="explanation">{props.feedback.explanation}</div>
               <div className="progression-actions">
@@ -842,19 +844,19 @@ function TrainerPage(props: TrainerPageProps) {
                       onClick={props.onPlayOriginal}
                       disabled={props.isPlaying}
                     >
-                      Play Original
+                      播放原进行
                     </button>
                     <button
                       className="btn btn-secondary"
                       onClick={props.onPlay}
                       disabled={props.isPlaying}
                     >
-                      Play Replaced
+                      播放替换版
                     </button>
                   </>
                 )}
                 <button className="btn btn-primary" onClick={props.onGenerateExercise}>
-                  Next Exercise
+                  下一题
                 </button>
               </div>
             </div>
@@ -864,7 +866,7 @@ function TrainerPage(props: TrainerPageProps) {
 
       {!props.exercise && (
         <div className="empty-state">
-          <p>Click "Generate Exercise" to start training.</p>
+          <p>请先在上方设置参数，然后点击「生成练习」开始训练。</p>
         </div>
       )}
     </div>
@@ -885,31 +887,29 @@ function LibraryPage({ progressions }: LibraryPageProps) {
     return true;
   });
 
-  const groups = ["majorBasic", "minorBasic", "pop", "jazzBasic"] as const;
-
   return (
     <div>
       <div className="panel">
-        <div className="panel-title">Progression Library ({filtered.length} progressions)</div>
+        <div className="panel-title">和弦进行曲库（共 {filtered.length} 条）</div>
         <div className="control-row">
           <div className="control-group">
-            <label>Mode</label>
+            <label>调式</label>
             <select value={filterMode} onChange={(e) => setFilterMode(e.target.value)}>
-              <option value="all">All</option>
-              <option value="major">Major</option>
-              <option value="minor">Minor</option>
+              <option value="all">全部</option>
+              <option value="major">大调</option>
+              <option value="minor">小调</option>
             </select>
           </div>
           <div className="control-group">
-            <label>Tag</label>
+            <label>风格标签</label>
             <select value={filterGroup} onChange={(e) => setFilterGroup(e.target.value)}>
-              <option value="all">All</option>
-              <option value="basic">Basic</option>
-              <option value="cadence">Cadence</option>
-              <option value="pop">Pop</option>
-              <option value="jazz">Jazz</option>
-              <option value="rock">Rock</option>
-              <option value="extended">Extended</option>
+              <option value="all">全部</option>
+              <option value="basic">基础</option>
+              <option value="cadence">终止式</option>
+              <option value="pop">流行</option>
+              <option value="jazz">爵士</option>
+              <option value="rock">摇滚</option>
+              <option value="extended">扩展进行</option>
             </select>
           </div>
         </div>
@@ -943,25 +943,25 @@ function DebugPage({ exercise, voicedChords, events }: DebugPageProps) {
   return (
     <div>
       <div className="panel">
-        <div className="panel-title">Debug View</div>
-        <p style={{ fontSize: "0.85rem", color: "var(--text-dim)", marginBottom: "1rem" }}>
-          This page shows the full internal state for developers and future AI agents to inspect.
+        <div className="panel-title">调试视图</div>
+        <p style={{ fontSize: "0.85rem", color: "var(--text-dim)" }}>
+          此处展示当前题目的内部状态、Voicing MIDI 音高与调度事件，供开发与测试检查。
         </p>
       </div>
 
       <div className="debug-section">
-        <h3>Exercise</h3>
-        <div className="debug-json">{JSON.stringify(exercise, null, 2) || "No exercise generated yet"}</div>
+        <h3>当前题目 (Exercise)</h3>
+        <div className="debug-json">{JSON.stringify(exercise, null, 2) || "尚未生成题目"}</div>
       </div>
 
       <div className="debug-section">
-        <h3>Voiced Chords</h3>
-        <div className="debug-json">{JSON.stringify(voicedChords, null, 2) || "No voicing computed"}</div>
+        <h3>和声排列 (Voiced Chords)</h3>
+        <div className="debug-json">{JSON.stringify(voicedChords, null, 2) || "尚未计算排列"}</div>
       </div>
 
       <div className="debug-section">
-        <h3>Instrument Events</h3>
-        <div className="debug-json">{JSON.stringify(events, null, 2) || "No events scheduled"}</div>
+        <h3>音频事件 (Instrument Events)</h3>
+        <div className="debug-json">{JSON.stringify(events, null, 2) || "尚未调度事件"}</div>
       </div>
     </div>
   );

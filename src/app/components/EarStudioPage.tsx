@@ -129,7 +129,7 @@ export function EarStudioPage({
         toneEngine.stopDrone();
         setIsPlaying(false);
         timerRef.current = null;
-      }, maxEnd * 1000 + 220);
+      }, maxEnd * 1000 + 240);
     },
     [clearTimer, droneEnabled, presetId, speed]
   );
@@ -265,9 +265,20 @@ export function EarStudioPage({
 
   return (
     <div>
-      {/* Category & Exercise Selector */}
+      {/* 类别与训练模式选择 */}
       <div className="panel">
-        <div className="panel-title">Ear Studio — 4 Categories / 10 Training Modes</div>
+        <div className="panel-header-row">
+          <div className="panel-title">视唱练耳工坊（4 大类 / 10 项训练）</div>
+          <div className="score-display">
+            <span>
+              工坊得分：<span className="score-value">{score.correct}</span>/{score.total}
+            </span>
+            <span>
+              正确率：<span className="score-value">{pct}%</span>
+            </span>
+          </div>
+        </div>
+
         <div className="studio-cat-tabs">
           {(Object.keys(EAR_CATEGORY_LABELS) as EarExerciseCategory[]).map((cat) => (
             <button
@@ -299,28 +310,28 @@ export function EarStudioPage({
               className="studio-kind-card studio-link-card"
               onClick={onJumpToTrainerTexture}
             >
-              <div className="studio-kind-title">10. Accompaniment Textures ↗</div>
+              <div className="studio-kind-title">10. 伴奏织体扒和声 ↗</div>
               <div className="studio-kind-desc">
-                Practice progressions with Block, Pop Groove, Arpeggio & Strum in Trainer
+                前往「和弦进行」页，使用柱式、流行切分、琶音、扫弦进行实战听辨
               </div>
             </button>
           )}
         </div>
       </div>
 
-      {/* Settings */}
+      {/* 工坊设置 */}
       <div className="panel">
-        <div className="panel-title">Studio Settings</div>
+        <div className="panel-title">工坊设置</div>
         <div className="control-row">
           <div className="control-group">
-            <label>Mode</label>
+            <label>调式</label>
             <select value={mode} onChange={(e) => handleModeChange(e.target.value as Mode)}>
-              <option value="major">Major</option>
-              <option value="minor">Minor</option>
+              <option value="major">大调</option>
+              <option value="minor">小调</option>
             </select>
           </div>
           <div className="control-group">
-            <label>Key</label>
+            <label>主音调性</label>
             <select
               value={keyId(selectedKey)}
               onChange={(e) => {
@@ -336,82 +347,75 @@ export function EarStudioPage({
             </select>
           </div>
           <div className="control-group">
-            <label>Difficulty</label>
+            <label>难度等级</label>
             <select
               value={difficulty}
               onChange={(e) => setDifficulty(Number(e.target.value))}
             >
               {[1, 2, 3, 4, 5].map((d) => (
                 <option key={d} value={d}>
-                  Level {d}
+                  难度 {d}
                 </option>
               ))}
             </select>
           </div>
           <div className="control-group">
-            <label>Speed</label>
+            <label>播放倍速</label>
             <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
-              <option value={0.6}>0.6x (Slow)</option>
-              <option value={0.8}>0.8x (Practice)</option>
-              <option value={1.0}>1.0x (Normal)</option>
+              <option value={0.6}>0.6x（超慢）</option>
+              <option value={0.8}>0.8x（偏慢）</option>
+              <option value={1.0}>1.0x（标准）</option>
+              <option value={1.25}>1.25x（较快）</option>
             </select>
           </div>
           <div className="control-group">
-            <label>Timbre</label>
+            <label>乐器音色</label>
             <select
               value={presetId}
               onChange={(e) => onPresetIdChange(e.target.value as InstrumentPresetId)}
             >
-              <option value="piano">Acoustic Piano</option>
-              <option value="electric_piano">Electric Piano</option>
-              <option value="pad">Warm Pad</option>
-              <option value="guitar">Plucked Guitar</option>
+              <option value="piano">钢琴</option>
+              <option value="strings">弦乐</option>
+              <option value="guitar">吉他</option>
+              <option value="pad">合成器 Pad</option>
+              <option value="electric_piano">电钢</option>
             </select>
           </div>
           {kind === "tonic_cadence" && (
             <div className="control-group">
-              <label>Sub-mode</label>
+              <label>子模式</label>
               <select
                 value={submode}
                 onChange={(e) =>
                   setSubmode(e.target.value as "mixed" | "find_tonic" | "cadence")
                 }
               >
-                <option value="mixed">Mixed</option>
-                <option value="find_tonic">Find Tonic (Do)</option>
-                <option value="cadence">Cadence Type</option>
+                <option value="mixed">混合随机</option>
+                <option value="find_tonic">寻找主音 (Do)</option>
+                <option value="cadence">终止式听辨</option>
               </select>
             </div>
           )}
           {(kind === "modal_ear" || kind === "scale_degree") && (
             <div className="control-group">
-              <label>Tonic Drone</label>
+              <label>主音持续音 (Drone)</label>
               <label className="checkbox-label">
                 <input
                   type="checkbox"
                   checked={droneEnabled}
                   onChange={(e) => setDroneEnabled(e.target.checked)}
                 />
-                <span>{droneEnabled ? "On" : "Off"}</span>
+                <span>{droneEnabled ? "开启" : "关闭"}</span>
               </label>
             </div>
           )}
           <button type="button" className="btn btn-primary" onClick={handleGenerate}>
-            Generate Exercise
+            生成练习
           </button>
-        </div>
-
-        <div className="score-display" style={{ marginTop: "0.75rem" }}>
-          <span>
-            Studio Score: <span className="score-value">{score.correct}</span>/{score.total}
-          </span>
-          <span>
-            Rate: <span className="score-value">{pct}%</span>
-          </span>
         </div>
       </div>
 
-      {/* Active Exercise */}
+      {/* 当前题目 */}
       {exercise ? (
         <>
           <div className="panel">
@@ -420,13 +424,13 @@ export function EarStudioPage({
 
             {exercise.supportsStems && (
               <div className="stem-mixer">
-                <span className="stem-label">Stem Mixer:</span>
+                <span className="stem-label">分轨混音：</span>
                 {(
                   [
-                    ["all", "All Tracks"],
-                    ["melody", "Melody Only"],
-                    ["chords", "Chords Only"],
-                    ["bass", "Bass Only"],
+                    ["all", "全轨合奏"],
+                    ["melody", "仅旋律"],
+                    ["chords", "仅和弦"],
+                    ["bass", "仅低音"],
                   ] as [StemMix, string][]
                 ).map(([id, label]) => (
                   <button
@@ -443,20 +447,20 @@ export function EarStudioPage({
 
             {exercise.supportsArpeggio && (
               <div className="stem-mixer">
-                <span className="stem-label">Playback Style:</span>
+                <span className="stem-label">演奏方式：</span>
                 <button
                   type="button"
                   className={`toggle-btn ${!arpeggioMode ? "active" : ""}`}
                   onClick={() => setArpeggioMode(false)}
                 >
-                  Block Chord
+                  柱式和弦
                 </button>
                 <button
                   type="button"
                   className={`toggle-btn ${arpeggioMode ? "active" : ""}`}
                   onClick={() => setArpeggioMode(true)}
                 >
-                  Arpeggio
+                  分解琶音
                 </button>
               </div>
             )}
@@ -468,7 +472,7 @@ export function EarStudioPage({
                 onClick={handlePlayExercise}
                 disabled={isPlaying}
               >
-                {isPlaying ? "Playing..." : "Play"}
+                {isPlaying ? "播放中..." : "播放题目"}
               </button>
               {exercise.referenceNotes && exercise.referenceNotes.length > 0 && (
                 <button
@@ -477,17 +481,17 @@ export function EarStudioPage({
                   onClick={handlePlayReference}
                   disabled={isPlaying}
                 >
-                  Play Reference Tonic
+                  播放定调参考
                 </button>
               )}
               <button type="button" className="btn btn-danger" onClick={handleStop}>
-                Stop
+                停止
               </button>
             </div>
           </div>
 
           <div className="panel">
-            <div className="panel-title">Your Answer</div>
+            <div className="panel-title">作答区</div>
 
             {exercise.inputMode === "choice" && exercise.choices && (
               <div className="choice-list">
@@ -525,7 +529,7 @@ export function EarStudioPage({
                             }}
                             disabled={isPlaying}
                           >
-                            {choice.previewLabel ?? "Hear"}
+                            {choice.previewLabel ?? "试听"}
                           </button>
                         </div>
                       )}
@@ -574,7 +578,7 @@ export function EarStudioPage({
                   if (!submitted) {
                     setSelectedPitchClass(pc);
                   }
-                  void toneEngine.playChord([midi], 0.7, presetId, 0.75);
+                  void toneEngine.playChord([midi], 0.85, presetId, 0.75);
                 }}
               />
             )}
@@ -587,7 +591,7 @@ export function EarStudioPage({
                   onClick={handleSubmit}
                   disabled={!canSubmit}
                 >
-                  Submit Answer
+                  提交答案
                 </button>
               </div>
             )}
@@ -596,7 +600,7 @@ export function EarStudioPage({
           {feedback && (
             <div className={`feedback-panel ${feedback.correct ? "correct" : "incorrect"}`}>
               <div className={`feedback-title ${feedback.correct ? "correct" : "incorrect"}`}>
-                {feedback.correct ? "Correct!" : "Incorrect"}
+                {feedback.correct ? "回答正确！" : "回答错误"}
               </div>
               <div className="explanation">{feedback.message}</div>
               <div className="progression-actions">
@@ -614,7 +618,7 @@ export function EarStudioPage({
                   </button>
                 ))}
                 <button type="button" className="btn btn-primary" onClick={handleGenerate}>
-                  Next Exercise
+                  下一题
                 </button>
               </div>
             </div>
@@ -622,7 +626,7 @@ export function EarStudioPage({
         </>
       ) : (
         <div className="empty-state">
-          <p>Select a category and mode above, then click "Generate Exercise" to begin.</p>
+          <p>请在上方选择训练类别和模式，然后点击「生成练习」开始训练。</p>
         </div>
       )}
     </div>
