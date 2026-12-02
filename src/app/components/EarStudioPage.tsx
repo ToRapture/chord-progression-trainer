@@ -41,7 +41,7 @@ export function EarStudioPage({
   const [speed, setSpeed] = useState<number>(1.0);
   const [submode, setSubmode] = useState<"mixed" | "find_tonic" | "cadence">("mixed");
 
-  const [droneEnabled, setDroneEnabled] = useState<boolean>(true);
+  const [droneEnabled, setDroneEnabled] = useState<boolean>(false);
   const [stemMix, setStemMix] = useState<StemMix>("all");
   const [arpeggioMode, setArpeggioMode] = useState<boolean>(false);
 
