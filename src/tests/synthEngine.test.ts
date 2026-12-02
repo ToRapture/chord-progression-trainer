@@ -115,10 +115,15 @@ describe("Procedural Web Audio Synth Engine", () => {
     expect(exactPiano.file).toBe("C4.mp3");
     expect(exactPiano.playbackRate).toBe(1);
 
-    const exactGuitar = findNearestSample("guitar", 64);
-    expect(exactGuitar.midi).toBe(64);
-    expect(exactGuitar.file).toBe("E4.mp3");
+    const exactGuitar = findNearestSample("guitar", 60);
+    expect(exactGuitar.midi).toBe(60);
+    expect(exactGuitar.file).toBe("C4.mp3");
     expect(exactGuitar.playbackRate).toBe(1);
+
+    const exactGuitarA3 = findNearestSample("guitar", 57);
+    expect(exactGuitarA3.midi).toBe(57);
+    expect(exactGuitarA3.file).toBe("A3.mp3");
+    expect(exactGuitarA3.playbackRate).toBe(1);
 
     const exactStrings = findNearestSample("strings", 72);
     expect(exactStrings.midi).toBe(72);
@@ -136,9 +141,9 @@ describe("Procedural Web Audio Synth Engine", () => {
       expect(m.playbackRate).toBeCloseTo(Math.pow(2, (midi - m.midi) / 12), 6);
     }
 
-    for (let midi = 38; midi <= 74; midi++) {
+    for (let midi = 37; midi <= 84; midi++) {
       const m = findNearestSample("guitar", midi);
-      expect(Math.abs(midi - m.midi)).toBeLessThanOrEqual(1);
+      expect(Math.abs(midi - m.midi)).toBeLessThanOrEqual(2);
       expect(m.playbackRate).toBeCloseTo(Math.pow(2, (midi - m.midi) / 12), 6);
     }
 
@@ -155,7 +160,7 @@ describe("Procedural Web Audio Synth Engine", () => {
     }
 
     expect(getSampleUrl("piano", "C4.mp3").endsWith("samples/piano/C4.mp3")).toBe(true);
-    expect(getSampleUrl("guitar", "E3.mp3").endsWith("samples/guitar/E3.mp3")).toBe(true);
+    expect(getSampleUrl("guitar", "A3.mp3").endsWith("samples/guitar/A3.mp3")).toBe(true);
     expect(getSampleUrl("strings", "C5.mp3").endsWith("samples/strings/C5.mp3")).toBe(true);
     expect(getSampleUrl("electric_piano", "D4.mp3").endsWith("samples/electric_piano/D4.mp3")).toBe(true);
   });

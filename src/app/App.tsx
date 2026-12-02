@@ -535,7 +535,7 @@ function TrainerPage(props: TrainerPageProps) {
             >
               <option value="piano">钢琴</option>
               <option value="strings">弦乐</option>
-              <option value="guitar">吉他</option>
+              <option value="guitar">电吉他 (Clean)</option>
               <option value="pad">合成器 Pad</option>
               <option value="electric_piano">电钢</option>
             </select>

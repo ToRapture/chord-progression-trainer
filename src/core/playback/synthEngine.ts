@@ -207,7 +207,7 @@ async function ensurePresetsLoaded(
 
 function getWetScale(preset: InstrumentPresetId): number {
   if (preset === "piano") return 0.42;
-  if (preset === "guitar") return 0.72;
+  if (preset === "guitar") return 0.68;
   if (preset === "strings") return 0.62;
   if (preset === "electric_piano") return 0.55;
   return 1.0;
