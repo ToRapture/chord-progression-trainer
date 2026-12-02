@@ -23,10 +23,11 @@ import {
   applyDifficultyMaxChange,
   applyDifficultyMinChange,
 } from "./trainerControlOptions";
+import { EarStudioPage } from "./components/EarStudioPage";
 
 const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
-type Tab = "trainer" | "library" | "debug";
+type Tab = "trainer" | "studio" | "library" | "debug";
 type SoundEngine = "synth" | "midi";
 
 export function App() {
@@ -294,6 +295,9 @@ export function App() {
           <button className={`tab-btn ${tab === "trainer" ? "active" : ""}`} onClick={() => setTab("trainer")}>
             Trainer
           </button>
+          <button className={`tab-btn ${tab === "studio" ? "active" : ""}`} onClick={() => setTab("studio")}>
+            Ear Studio
+          </button>
           <button className={`tab-btn ${tab === "library" ? "active" : ""}`} onClick={() => setTab("library")}>
             Library
           </button>
@@ -364,6 +368,17 @@ export function App() {
             midiWarning={midiWarning}
             onSoundEngineChange={handleSoundEngineChange}
             onMidiOutputChange={handleMidiOutputChange}
+          />
+        )}
+
+        {tab === "studio" && (
+          <EarStudioPage
+            presetId={presetId}
+            onPresetIdChange={setPresetId}
+            onJumpToTrainerTexture={() => {
+              setTexture("pop_groove");
+              setTab("trainer");
+            }}
           />
         )}
 

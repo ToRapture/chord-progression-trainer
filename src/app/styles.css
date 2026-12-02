@@ -567,3 +567,262 @@ input[type="number"] {
   white-space: nowrap;
 }
 
+
+/* Ear Studio */
+.studio-cat-tabs {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+
+.studio-kind-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.6rem;
+}
+
+.studio-kind-card {
+  text-align: left;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 0.9rem;
+  cursor: pointer;
+  color: var(--text);
+  transition: all 0.15s;
+}
+
+.studio-kind-card:hover {
+  border-color: var(--accent);
+}
+
+.studio-kind-card.active {
+  border-color: var(--accent);
+  background: rgba(233, 69, 96, 0.14);
+}
+
+.studio-link-card {
+  border-style: dashed;
+}
+
+.studio-kind-title {
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 0.25rem;
+}
+
+.studio-kind-desc {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
+.stem-mixer {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.stem-label {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.solfege-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.solfege-row {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.solfege-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  padding: 0.55rem 0.75rem;
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.solfege-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.solfege-btn.selected {
+  border-color: var(--accent);
+  background: rgba(233, 69, 96, 0.2);
+}
+
+.solfege-btn.chromatic {
+  background: var(--bg);
+}
+
+.solfege-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.solfege-deg {
+  font-weight: 700;
+  font-size: 1rem;
+  font-family: "Consolas", monospace;
+}
+
+.solfege-name {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.solfege-hint {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.sequence-strip-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+
+.sequence-strip {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.seq-slot {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.35rem 0.5rem;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: "Consolas", monospace;
+}
+
+.seq-slot.filled {
+  border-style: solid;
+  border-color: var(--accent);
+}
+
+.seq-slot.correct {
+  border-color: var(--success);
+  background: rgba(46, 204, 113, 0.12);
+}
+
+.seq-slot.incorrect {
+  border-color: var(--error);
+  background: rgba(231, 76, 60, 0.12);
+}
+
+.seq-val {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.seq-expected {
+  font-size: 0.72rem;
+  color: var(--success);
+}
+
+.sequence-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.piano-kb {
+  position: relative;
+  max-width: 420px;
+  height: 150px;
+  user-select: none;
+}
+
+.piano-whites {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  height: 100%;
+  gap: 2px;
+}
+
+.piano-white-key {
+  background: #f3f4f6;
+  color: #111827;
+  border: 1px solid #9ca3af;
+  border-radius: 0 0 6px 6px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 0.5rem;
+  font-weight: 600;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.piano-white-key.selected {
+  background: #ffd1da;
+  border-color: var(--accent);
+}
+
+.piano-white-key.correct {
+  background: #bbf7d0;
+  border-color: var(--success);
+}
+
+.piano-white-key.incorrect {
+  background: #fecaca;
+  border-color: var(--error);
+}
+
+.piano-black-key {
+  position: absolute;
+  top: 0;
+  width: 8.5%;
+  height: 60%;
+  background: #1f2937;
+  color: #f9fafb;
+  border: 1px solid #000;
+  border-radius: 0 0 4px 4px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.piano-black-key.selected {
+  background: var(--accent);
+}
+
+.piano-black-key.correct {
+  background: var(--success);
+}
+
+.piano-black-key.incorrect {
+  background: var(--error);
+}
