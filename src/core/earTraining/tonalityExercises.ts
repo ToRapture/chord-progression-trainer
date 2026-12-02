@@ -35,6 +35,25 @@ export function getTonicMidi(tonic: string, octave: number): number {
   return (octave + 1) * 12 + chroma;
 }
 
+export function buildScaleReferenceNotes(key: MusicalKey): ScheduledNote[] {
+  const chroma = Tonal.Note.chroma(key.tonic) ?? 0;
+  // Keep 1-octave scale comfortably within G3 (55) .. F#5 (78)
+  const rootMidi = chroma >= 7 ? 48 + chroma : 60 + chroma;
+  const intervals =
+    key.mode === "major"
+      ? [0, 2, 4, 5, 7, 9, 11, 12]
+      : [0, 2, 3, 5, 7, 8, 10, 12];
+  const step = 0.42;
+
+  return intervals.map((semitones, idx) => ({
+    midi: rootMidi + semitones,
+    time: idx * step,
+    duration: idx === intervals.length - 1 ? 0.85 : 0.4,
+    velocity: idx === 0 || idx === intervals.length - 1 ? 0.78 : 0.7,
+    track: "melody",
+  }));
+}
+
 const MAJOR_OFFSETS: Record<string, number> = {
   "1": 0,
   "2": 2,

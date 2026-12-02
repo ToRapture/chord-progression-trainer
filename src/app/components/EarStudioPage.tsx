@@ -11,6 +11,7 @@ import {
   EarExercise,
   EarExerciseCategory,
   EarExerciseKind,
+  buildScaleReferenceNotes,
   generateEarExercise,
   gradeDegreeSequence,
 } from "../../core/earTraining/index";
@@ -178,6 +179,11 @@ export function EarStudioPage({
   const handlePlayReference = useCallback(async () => {
     if (!exercise?.referenceNotes) return;
     await playNotesWithOptions(exercise.referenceNotes);
+  }, [exercise, playNotesWithOptions]);
+
+  const handlePlayScale = useCallback(async () => {
+    if (!exercise) return;
+    await playNotesWithOptions(buildScaleReferenceNotes(exercise.key));
   }, [exercise, playNotesWithOptions]);
 
   const handleStop = useCallback(() => {
@@ -482,14 +488,24 @@ export function EarStudioPage({
                 {isPlaying ? "播放中..." : "播放题目"}
               </button>
               {exercise.referenceNotes && exercise.referenceNotes.length > 0 && (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={handlePlayReference}
-                  disabled={isPlaying}
-                >
-                  播放定调参考
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={handlePlayReference}
+                    disabled={isPlaying}
+                  >
+                    播放定调参考
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={handlePlayScale}
+                    disabled={isPlaying}
+                  >
+                    播放音阶
+                  </button>
+                </>
               )}
               <button type="button" className="btn btn-danger" onClick={handleStop}>
                 停止

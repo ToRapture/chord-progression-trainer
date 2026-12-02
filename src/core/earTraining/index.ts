@@ -17,6 +17,7 @@ import {
 } from "./harmonyExercises";
 
 export * from "./types";
+export { buildScaleReferenceNotes } from "./tonalityExercises";
 export { gradeDegreeSequence } from "./melodyExercises";
 export type { SequenceGradeResult } from "./melodyExercises";
 
