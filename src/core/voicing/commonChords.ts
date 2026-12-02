@@ -67,8 +67,7 @@ function pickCandidate(
   policy: VoicingPolicy,
   preferredBass: number,
   previous: VoicedChord | null,
-  excludeNotes?: number[],
-  preferHighSoprano?: boolean
+  excludeNotes?: number[]
 ): VoicingCandidate {
   const widePolicy: VoicingPolicy = {
     ...policy,
@@ -99,19 +98,74 @@ function pickCandidate(
   let bestScore = Infinity;
 
   for (const cand of pool) {
-    let score = scoreVoicingCandidate(previous, cand, widePolicy, symbol);
-    if (preferHighSoprano && previous) {
-      const prevTop = previous.upperVoices[previous.upperVoices.length - 1] ?? 67;
-      const candTop = cand.upperVoices[cand.upperVoices.length - 1] ?? 67;
-      // Reward resolving upward or staying in upper register for PAC feel
-      if (candTop > prevTop) {
+    const score = scoreVoicingCandidate(previous, cand, widePolicy, symbol);
+    if (score < bestScore) {
+      bestScore = score;
+      best = cand;
+    }
+  }
+
+  return best;
+}
+
+function pickDominantResolutionCandidate(
+  symbol: string,
+  policy: VoicingPolicy,
+  tonicBass: number,
+  dominantSeventh: VoicedChord,
+  key: MusicalKey
+): VoicingCandidate {
+  const lowBass = tonicBass;
+  const highBass = tonicBass + 12;
+
+  const widePolicy: VoicingPolicy = {
+    ...policy,
+    bassRange: [Math.min(policy.bassRange[0], lowBass), Math.max(policy.bassRange[1], highBass)],
+    upperRange: [policy.upperRange[0], Math.max(policy.upperRange[1], 84)],
+  };
+
+  const allCands = widePolicy.allowInversions
+    ? generateCandidatesWithInversions(symbol, widePolicy)
+    : generateCandidates(symbol, widePolicy);
+
+  let pool = allCands.filter((c) => c.bass === lowBass || c.bass === highBass);
+  if (pool.length === 0) {
+    pool = allCands;
+  }
+  if (pool.length === 0) {
+    return { bass: highBass, upperVoices: [60, 64, 67] };
+  }
+
+  const tonicChroma = Tonal.Note.chroma(key.tonic) ?? 0;
+  const leadingToneChroma = (tonicChroma + 11) % 12;
+  const seventhChroma = (tonicChroma + 5) % 12;
+  const prevUpper = dominantSeventh.upperVoices;
+
+  let best = pool[0]!;
+  let bestScore = Infinity;
+
+  for (const cand of pool) {
+    let score = scoreVoicingCandidate(dominantSeventh, cand, widePolicy, symbol);
+    const candUpper = cand.upperVoices;
+    const minLen = Math.min(prevUpper.length, candUpper.length);
+
+    for (let i = 0; i < minLen; i++) {
+      const prevNote = prevUpper[i]!;
+      const candNote = candUpper[i]!;
+      if (prevNote % 12 === leadingToneChroma && candNote === prevNote + 1) {
         score -= 2.5;
-      }
-      // Also prefer soprano >= col 1 soprano
-      if (candTop >= 70) {
-        score -= 1.0;
+      } else if (prevNote % 12 === seventhChroma) {
+        const expectedTarget = key.mode === "major" ? prevNote - 1 : prevNote - 2;
+        if (candNote === expectedTarget) {
+          score -= 2.5;
+        }
       }
     }
+
+    if (cand.bass === highBass) {
+      score -= 0.6;
+    }
+
     if (score < bestScore) {
       bestScore = score;
       best = cand;
@@ -149,19 +203,8 @@ export function buildCommonChords(
   for (const roman of diatonicRomans) {
     const baseRoman = roman.replace(/7$/, "");
     if (seen.has(baseRoman)) continue;
-    // In minor, keep natural minor 7 degrees + skip duplicate harmonic V/vii° columns if v already exists,
-    // OR keep V (harmonic) as the dominant reference for V->i
-    if (key.mode === "minor" && (baseRoman === "V" || baseRoman === "vii°")) {
-      // Still compute harmonic V for the V->i cadence reference, but don't clutter the 7-column table
-      if (baseRoman === "V") {
-        const vSym = romanToChordSymbol("V", key);
-        const v7Sym = romanToChordSymbol("V7", key);
-        const vBass = ascendingBassForDegree(vSym, tonicBass);
-        const vCand = pickCandidate(vSym, policy, vBass, prevTriad);
-        const v7Cand = pickCandidate(v7Sym, policy, vBass, prevSeventh);
-        dominantTriadVoiced = toVoiced(vSym, "V", vCand);
-        dominantSeventhVoiced = toVoiced(v7Sym, "V7", v7Cand);
-      }
+    // In minor, keep natural minor 7 degrees + harmonic V/V7 column right after v, skipping duplicate vii°
+    if (key.mode === "minor" && baseRoman === "vii°") {
       continue;
     }
     seen.add(baseRoman);
@@ -194,54 +237,43 @@ export function buildCommonChords(
     });
   }
 
-  // 8th column: High-octave Tonic resolved from V -> I (or V -> i)
+  // Final column: Tonic smoothly voice-led from V7 -> I (or V7 -> i)
   const tonicRoman = key.mode === "major" ? "I" : "i";
   const tonicSeventhRoman = getSeventhRoman(tonicRoman, key.mode);
   const tonicSymbol = romanToChordSymbol(tonicRoman, key);
   const tonicSeventhSymbol = romanToChordSymbol(tonicSeventhRoman, key);
 
-  const highTonicBass = tonicBass + 12;
-  const firstTriadNotes = entries[0]?.triadNotes ?? [];
-  const firstSeventhNotes = entries[0]?.seventhNotes ?? [];
-
-  if (!dominantTriadVoiced) {
-    const vSym = romanToChordSymbol("V", key);
-    const vBass = ascendingBassForDegree(vSym, tonicBass);
-    dominantTriadVoiced = toVoiced(vSym, "V", pickCandidate(vSym, policy, vBass, prevTriad));
-  }
   if (!dominantSeventhVoiced) {
     const v7Sym = romanToChordSymbol("V7", key);
     const v7Bass = ascendingBassForDegree(v7Sym, tonicBass);
     dominantSeventhVoiced = toVoiced(v7Sym, "V7", pickCandidate(v7Sym, policy, v7Bass, prevSeventh));
   }
 
-  const resolvedTriadCand = pickCandidate(
+  const resolvedTriadCand = pickDominantResolutionCandidate(
     tonicSymbol,
     policy,
-    highTonicBass,
-    dominantTriadVoiced,
-    firstTriadNotes,
-    true
+    tonicBass,
+    dominantSeventhVoiced,
+    key
   );
-  const resolvedSeventhCand = pickCandidate(
+  const resolvedSeventhCand = pickDominantResolutionCandidate(
     tonicSeventhSymbol,
     policy,
-    highTonicBass,
+    tonicBass,
     dominantSeventhVoiced,
-    firstSeventhNotes,
-    true
+    key
   );
 
   const resolvedTriad = toVoiced(tonicSymbol, tonicRoman, resolvedTriadCand);
   const resolvedSeventh = toVoiced(tonicSeventhSymbol, tonicSeventhRoman, resolvedSeventhCand);
 
   entries.push({
-    degree: key.mode === "major" ? "I (V→I)" : "i (V→i)",
+    degree: key.mode === "major" ? "I (V7→I)" : "i (V7→i)",
     triad: tonicSymbol,
     seventh: tonicSeventhSymbol,
     triadNotes: resolvedTriad.allNotes,
     seventhNotes: resolvedSeventh.allNotes,
-    cadenceTriadPair: [dominantTriadVoiced.allNotes, resolvedTriad.allNotes],
+    cadenceTriadPair: [dominantSeventhVoiced.allNotes, resolvedTriad.allNotes],
     cadenceSeventhPair: [dominantSeventhVoiced.allNotes, resolvedSeventh.allNotes],
   });
 

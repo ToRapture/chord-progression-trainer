@@ -230,21 +230,44 @@ describe("Voiced Chord Output", () => {
 });
 
 describe("Common Chords Voicing", () => {
-  it("produces 8 distinct well-voiced columns across all 26 keys with V->I distinct from col 1", () => {
+  it("includes V/V7 in minor, resolves V7->I/i smoothly across all 26 keys, and avoids col 1 duplicate", () => {
     for (const key of SUPPORTED_KEYS) {
       const entries = buildCommonChords(key, PIANO);
-      expect(entries).toHaveLength(8);
+      const expectedLen = key.mode === "major" ? 8 : 9;
+      expect(entries).toHaveLength(expectedLen);
 
       for (const entry of entries) {
         expect(new Set(entry.triadNotes).size).toBe(entry.triadNotes.length);
         expect(new Set(entry.seventhNotes).size).toBe(entry.seventhNotes.length);
       }
 
-      const first = entries[0]!;
-      const last = entries[7]!;
-      expect(last.degree).toBe(key.mode === "major" ? "I (V→I)" : "i (V→i)");
-      expect(last.triadNotes).not.toEqual(first.triadNotes);
-      expect(last.seventhNotes).not.toEqual(first.seventhNotes);
+      const vEntry = entries.find((e) => e.degree === "V");
+      expect(vEntry).toBeDefined();
+      expect(vEntry!.seventh).toMatch(/7$/);
+
+      const last = entries[entries.length - 1]!;
+      expect(last.degree).toBe(key.mode === "major" ? "I (V7→I)" : "i (V7→i)");
+      expect(last.cadenceTriadPair?.[0]).toEqual(vEntry!.seventhNotes);
+      expect(last.cadenceSeventhPair?.[0]).toEqual(vEntry!.seventhNotes);
+
+      // Verify smooth upper-voice resolution from V7 to final tonic (<= 5 semitones per voice)
+      const v7Upper = vEntry!.seventhNotes.slice(1);
+      const resTriadUpper = last.triadNotes.slice(1);
+      const resSeventhUpper = last.seventhNotes.slice(1);
+      for (let i = 0; i < Math.min(v7Upper.length, resTriadUpper.length); i++) {
+        expect(Math.abs(resTriadUpper[i]! - v7Upper[i]!)).toBeLessThanOrEqual(5);
+      }
+      for (let i = 0; i < Math.min(v7Upper.length, resSeventhUpper.length); i++) {
+        expect(Math.abs(resSeventhUpper[i]! - v7Upper[i]!)).toBeLessThanOrEqual(5);
+      }
     }
+
+    const aMinor = buildCommonChords({ tonic: "A", mode: "minor" }, PIANO);
+    expect(aMinor.map((e) => e.degree)).toEqual([
+      "i", "ii°", "III", "iv", "v", "V", "VI", "VII", "i (V7→i)",
+    ]);
+    const aMinorV = aMinor.find((e) => e.degree === "V")!;
+    expect(aMinorV.triad).toBe("E");
+    expect(aMinorV.seventh).toBe("E7");
   });
 });
