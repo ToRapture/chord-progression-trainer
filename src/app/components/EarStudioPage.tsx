@@ -16,6 +16,7 @@ import {
   degreeToMidi,
   generateEarExercise,
   gradeDegreeSequence,
+  updateIntervalExercisePresentation,
 } from "../../core/earTraining/index";
 import {
   DegreeSequenceStrip,
@@ -106,6 +107,23 @@ export function EarStudioPage({
     toneEngine.stop();
     setIsPlaying(false);
   };
+
+  const handleIntervalModeChange = useCallback(
+    (newMode: IntervalPresentationMode) => {
+      setIntervalMode(newMode);
+      if (exercise && exercise.kind === "interval") {
+        clearTimer();
+        toneEngine.stop();
+        setIsPlaying(false);
+        const updated = updateIntervalExercisePresentation(exercise, newMode);
+        setExercise(updated);
+        if (feedback) {
+          setFeedback({ ...feedback, message: updated.explanation });
+        }
+      }
+    },
+    [clearTimer, exercise, feedback]
+  );
 
   const playNotesWithOptions = useCallback(
     async (
@@ -406,7 +424,9 @@ export function EarStudioPage({
               <label>音程形式</label>
               <select
                 value={intervalMode}
-                onChange={(e) => setIntervalMode(e.target.value as IntervalPresentationMode)}
+                onChange={(e) =>
+                  handleIntervalModeChange(e.target.value as IntervalPresentationMode)
+                }
               >
                 <option value="mixed">混合随机（和声 + 旋律）</option>
                 <option value="harmonic">和声音程（同时发声）</option>

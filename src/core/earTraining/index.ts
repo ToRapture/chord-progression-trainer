@@ -24,6 +24,7 @@ export {
   findDiatonicIntervalPairs,
   buildIntervalNotes,
   generateIntervalExercise,
+  updateIntervalExercisePresentation,
 } from "./intervalExercises";
 export { gradeDegreeSequence } from "./melodyExercises";
 export type { SequenceGradeResult } from "./melodyExercises";

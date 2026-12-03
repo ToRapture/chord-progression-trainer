@@ -153,9 +153,11 @@ export function buildIntervalNotes(
   ];
 }
 
+type ConcreteIntervalPresentation = "harmonic" | "melodic_asc" | "melodic_desc";
+
 function resolvePresentation(
   intervalMode: IntervalPresentationMode
-): "harmonic" | "melodic_asc" | "melodic_desc" {
+): ConcreteIntervalPresentation {
   if (intervalMode === "harmonic") return "harmonic";
   if (intervalMode === "melodic_asc") return "melodic_asc";
   if (intervalMode === "melodic_desc") return "melodic_desc";
@@ -165,6 +167,53 @@ function resolvePresentation(
   const r = Math.random();
   if (r < 0.5) return "harmonic";
   return r < 0.75 ? "melodic_asc" : "melodic_desc";
+}
+
+function buildIntervalPrompt(
+  key: MusicalKey,
+  presentation: ConcreteIntervalPresentation
+): string {
+  const presentationTag =
+    presentation === "harmonic"
+      ? "【和声音程】"
+      : presentation === "melodic_asc"
+      ? "【上行旋律音程】"
+      : "【下行旋律音程】";
+
+  return `${presentationTag} 可先点击「播放定调参考」或「播放音阶」建立 ${key.tonic} ${modeZh(key.mode)} 调性感，再点击「播放题目」听辨音程大小。`;
+}
+
+function buildIntervalExplanation(
+  key: MusicalKey,
+  target: DiatonicIntervalSpec,
+  pair: Pick<
+    DiatonicIntervalPair,
+    "lowName" | "highName" | "lowDegree" | "highDegree" | "tritoneSpelling"
+  >,
+  presentation: ConcreteIntervalPresentation
+): string {
+  const noteOrderText =
+    presentation === "melodic_desc"
+      ? `${pair.highName}（第 ${pair.highDegree} 级）→ ${pair.lowName}（第 ${pair.lowDegree} 级）`
+      : `${pair.lowName}（第 ${pair.lowDegree} 级）${
+          presentation === "harmonic" ? "与" : "→"
+        } ${pair.highName}（第 ${pair.highDegree} 级）`;
+
+  const tritoneDetail = pair.tritoneSpelling ? `，在调内为 ${pair.tritoneSpelling}` : "";
+
+  return `正确答案为 ${target.label}（${target.semitones} 个半音${tritoneDetail}）。在 ${key.tonic} ${modeZh(key.mode)} 中，本题音高为 ${noteOrderText}。`;
+}
+
+function buildChoicePreviewNotes(
+  lowMidi: number,
+  highMidi: number,
+  semitones: number,
+  presentation: ConcreteIntervalPresentation
+): ScheduledNote[] {
+  if (presentation === "melodic_desc") {
+    return buildIntervalNotes(highMidi - semitones, highMidi, "melodic_desc");
+  }
+  return buildIntervalNotes(lowMidi, lowMidi + semitones, presentation);
 }
 
 export function generateIntervalExercise(
@@ -184,21 +233,19 @@ export function generateIntervalExercise(
   const cadence = buildKeyEstablishmentCadence(key, 0.88);
   const droneMidi = getTonicMidi(key.tonic, 2);
 
-  const choices: EarChoice[] = available.map((spec) => {
-    const previewNotes =
-      presentation === "melodic_desc"
-        ? buildIntervalNotes(pair.highMidi - spec.semitones, pair.highMidi, "melodic_desc")
-        : buildIntervalNotes(pair.lowMidi, pair.lowMidi + spec.semitones, presentation);
-
-    return {
-      id: spec.id,
-      label: spec.label,
-      sublabel: spec.sublabel,
-      isCorrect: spec.id === target.id,
-      previewNotes,
-      previewLabel: "试听",
-    };
-  });
+  const choices: EarChoice[] = available.map((spec) => ({
+    id: spec.id,
+    label: spec.label,
+    sublabel: spec.sublabel,
+    isCorrect: spec.id === target.id,
+    previewNotes: buildChoicePreviewNotes(
+      pair.lowMidi,
+      pair.highMidi,
+      spec.semitones,
+      presentation
+    ),
+    previewLabel: "试听",
+  }));
 
   const comparisonClips: EarComparisonClip[] =
     target.semitones === 0
@@ -227,28 +274,12 @@ export function generateIntervalExercise(
           },
         ];
 
-  const presentationTag =
-    presentation === "harmonic"
-      ? "【和声音程】"
-      : presentation === "melodic_asc"
-      ? "【上行旋律音程】"
-      : "【下行旋律音程】";
-
-  const noteOrderText =
-    presentation === "melodic_desc"
-      ? `${pair.highName}（第 ${pair.highDegree} 级）→ ${pair.lowName}（第 ${pair.lowDegree} 级）`
-      : `${pair.lowName}（第 ${pair.lowDegree} 级）${
-          presentation === "harmonic" ? "与" : "→"
-        } ${pair.highName}（第 ${pair.highDegree} 级）`;
-
-  const tritoneDetail = pair.tritoneSpelling ? `，在调内为 ${pair.tritoneSpelling}` : "";
-
   return {
     id: nextIntervalId(),
     kind: "interval",
     category: "tonality",
     title: "调内音程听辨（和声 / 旋律）",
-    prompt: `${presentationTag} 可先点击「播放定调参考」或「播放音阶」建立 ${key.tonic} ${modeZh(key.mode)} 调性感，再点击「播放题目」听辨音程大小。`,
+    prompt: buildIntervalPrompt(key, presentation),
     key,
     difficulty,
     inputMode: "choice",
@@ -259,7 +290,7 @@ export function generateIntervalExercise(
     choices,
     answerChoiceId: target.id,
     comparisonClips,
-    explanation: `正确答案为 ${target.label}（${target.semitones} 个半音${tritoneDetail}）。在 ${key.tonic} ${modeZh(key.mode)} 中，本题音高为 ${noteOrderText}。`,
+    explanation: buildIntervalExplanation(key, target, pair, presentation),
     metadata: {
       presentation,
       semitones: target.semitones,
@@ -268,6 +299,80 @@ export function generateIntervalExercise(
       highMidi: pair.highMidi,
       lowDegree: pair.lowDegree,
       highDegree: pair.highDegree,
+      lowName: pair.lowName,
+      highName: pair.highName,
+      tritoneSpelling: pair.tritoneSpelling,
+    },
+  };
+}
+
+export function updateIntervalExercisePresentation(
+  exercise: EarExercise,
+  intervalMode: IntervalPresentationMode
+): EarExercise {
+  if (exercise.kind !== "interval" || !exercise.metadata) {
+    return exercise;
+  }
+
+  const meta = exercise.metadata;
+  const lowMidi = meta.lowMidi;
+  const highMidi = meta.highMidi;
+  const intervalId = meta.intervalId;
+  if (
+    typeof lowMidi !== "number" ||
+    typeof highMidi !== "number" ||
+    typeof intervalId !== "string"
+  ) {
+    return exercise;
+  }
+
+  const target = DIATONIC_INTERVALS.find((spec) => spec.id === intervalId);
+  if (!target) {
+    return exercise;
+  }
+
+  const presentation = resolvePresentation(intervalMode);
+  const lowDegree = typeof meta.lowDegree === "string" ? meta.lowDegree : "1";
+  const highDegree = typeof meta.highDegree === "string" ? meta.highDegree : "1";
+  const lowName =
+    typeof meta.lowName === "string"
+      ? meta.lowName
+      : Tonal.Note.fromMidi(lowMidi) ?? String(lowMidi);
+  const highName =
+    typeof meta.highName === "string"
+      ? meta.highName
+      : Tonal.Note.fromMidi(highMidi) ?? String(highMidi);
+  const tritoneSpelling =
+    typeof meta.tritoneSpelling === "string" ? meta.tritoneSpelling : undefined;
+
+  const choices = exercise.choices?.map((choice) => {
+    const spec = DIATONIC_INTERVALS.find((s) => s.id === choice.id);
+    if (!spec) return choice;
+    return {
+      ...choice,
+      previewNotes: buildChoicePreviewNotes(
+        lowMidi,
+        highMidi,
+        spec.semitones,
+        presentation
+      ),
+    };
+  });
+
+  return {
+    ...exercise,
+    prompt: buildIntervalPrompt(exercise.key, presentation),
+    notes: buildIntervalNotes(lowMidi, highMidi, presentation),
+    choices,
+    explanation: buildIntervalExplanation(
+      exercise.key,
+      target,
+      { lowName, highName, lowDegree, highDegree, tritoneSpelling },
+      presentation
+    ),
+    metadata: {
+      ...meta,
+      presentation,
     },
   };
 }

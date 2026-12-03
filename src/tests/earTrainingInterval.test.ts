@@ -7,6 +7,7 @@ import {
   findDiatonicIntervalPairs,
   generateEarExercise,
   generateIntervalExercise,
+  updateIntervalExercisePresentation,
 } from "../core/earTraining/index";
 
 describe("Ear Training - Diatonic Interval Engine", () => {
@@ -115,5 +116,30 @@ describe("Ear Training - Diatonic Interval Engine", () => {
       }
     }
     expect(sawTritone).toBe(true);
+  });
+
+  it("updates an existing interval exercise presentation immediately when intervalMode changes", () => {
+    const base = generateIntervalExercise({ tonic: "C", mode: "major" }, 4, "melodic_asc");
+    expect(base.metadata?.presentation).toBe("melodic_asc");
+
+    const asHarmonic = updateIntervalExercisePresentation(base, "harmonic");
+    expect(asHarmonic.id).toBe(base.id);
+    expect(asHarmonic.answerChoiceId).toBe(base.answerChoiceId);
+    expect(asHarmonic.metadata?.lowMidi).toBe(base.metadata?.lowMidi);
+    expect(asHarmonic.metadata?.highMidi).toBe(base.metadata?.highMidi);
+    expect(asHarmonic.metadata?.presentation).toBe("harmonic");
+    expect(asHarmonic.prompt).toContain("【和声音程】");
+    expect(asHarmonic.notes.every((n) => n.time === 0)).toBe(true);
+    expect(asHarmonic.choices?.every((c) => c.previewNotes?.every((n) => n.time === 0))).toBe(true);
+
+    const asDesc = updateIntervalExercisePresentation(asHarmonic, "melodic_desc");
+    expect(asDesc.metadata?.presentation).toBe("melodic_desc");
+    expect(asDesc.prompt).toContain("【下行旋律音程】");
+    expect(asDesc.notes).toHaveLength(2);
+    expect(asDesc.notes[0]!.midi).toBeGreaterThanOrEqual(asDesc.notes[1]!.midi);
+    expect(asDesc.notes[1]!.time).toBeGreaterThan(0);
+
+    const asMelodic = updateIntervalExercisePresentation(asHarmonic, "melodic");
+    expect(["melodic_asc", "melodic_desc"]).toContain(asMelodic.metadata?.presentation);
   });
 });
