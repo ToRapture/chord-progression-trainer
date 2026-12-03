@@ -74,6 +74,16 @@ describe("Ear Training - Melody & Harmony Engines", () => {
       expect(ex.blockNotes!.length).toBeGreaterThanOrEqual(3);
       expect(ex.arpeggioNotes!.length).toBe(ex.blockNotes!.length);
       expect(ex.choices!.filter((c) => c.isCorrect)).toHaveLength(1);
+      for (const ch of ex.choices!) {
+        expect(ch.previewBlockNotes?.length).toBeGreaterThanOrEqual(3);
+        expect(ch.previewArpeggioNotes?.length).toBe(ch.previewBlockNotes?.length);
+        expect(ch.previewBlockNotes!.every((n) => n.time === 0)).toBe(true);
+        for (let i = 1; i < ch.previewArpeggioNotes!.length; i++) {
+          expect(ch.previewArpeggioNotes![i]!.time).toBeGreaterThan(
+            ch.previewArpeggioNotes![i - 1]!.time
+          );
+        }
+      }
     }
   });
 });

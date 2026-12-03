@@ -274,7 +274,9 @@ export function generateChordQualityExercise(
     label: q.label,
     sublabel: q.sublabel,
     isCorrect: q.id === target.id,
-    previewNotes: toArp(q),
+    previewNotes: toBlock(q),
+    previewBlockNotes: toBlock(q),
+    previewArpeggioNotes: toArp(q),
     previewLabel: `试听 ${q.label.split(" ")[0]}`,
   }));
 

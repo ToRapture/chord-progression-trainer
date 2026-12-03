@@ -34,6 +34,8 @@ export interface EarChoice {
   sublabel?: string;
   isCorrect: boolean;
   previewNotes?: ScheduledNote[];
+  previewBlockNotes?: ScheduledNote[];
+  previewArpeggioNotes?: ScheduledNote[];
   previewLabel?: string;
 }
 

@@ -588,14 +588,28 @@ export function EarStudioPage({
                           </span>
                         )}
                       </div>
-                      {submitted && choice.previewNotes && (
+                      {submitted &&
+                        (choice.previewNotes ||
+                          choice.previewBlockNotes ||
+                          choice.previewArpeggioNotes) && (
                         <div className="choice-actions">
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
                             onClick={(e) => {
                               e.stopPropagation();
-                              void playNotesWithOptions(choice.previewNotes!, {
+                              const previewNotes =
+                                exercise.supportsArpeggio &&
+                                arpeggioMode &&
+                                choice.previewArpeggioNotes
+                                  ? choice.previewArpeggioNotes
+                                  : exercise.supportsArpeggio &&
+                                    !arpeggioMode &&
+                                    choice.previewBlockNotes
+                                  ? choice.previewBlockNotes
+                                  : choice.previewNotes;
+                              if (!previewNotes) return;
+                              void playNotesWithOptions(previewNotes, {
                                 drone: exercise.droneNotes,
                               });
                             }}
