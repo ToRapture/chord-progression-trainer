@@ -4,6 +4,7 @@ import {
   generateTonicCadenceExercise,
   generateModulationExercise,
 } from "./tonalityExercises";
+import { generateIntervalExercise } from "./intervalExercises";
 import { generateModalEarExercise } from "./modalExercises";
 import {
   generateMelodicDictationExercise,
@@ -18,6 +19,12 @@ import {
 
 export * from "./types";
 export { buildScaleReferenceNotes, degreeToMidi } from "./tonalityExercises";
+export {
+  DIATONIC_INTERVALS,
+  findDiatonicIntervalPairs,
+  buildIntervalNotes,
+  generateIntervalExercise,
+} from "./intervalExercises";
 export { gradeDegreeSequence } from "./melodyExercises";
 export type { SequenceGradeResult } from "./melodyExercises";
 
@@ -43,51 +50,57 @@ export const EAR_TRAINING_CATALOG: EarCatalogEntry[] = [
     shortDesc: "先定调再听出目标音的 Do-Re-Mi 首调位置（含变化音）",
   },
   {
+    kind: "interval",
+    category: "tonality",
+    name: "2. 调内音程听辨",
+    shortDesc: "听辨调内纯一度至纯八度音程，支持和声音程与上下行旋律音程",
+  },
+  {
     kind: "tonic_cadence",
     category: "tonality",
-    name: "2. 找主音与终止式",
+    name: "3. 找主音与终止式",
     shortDesc: "在钢琴键盘找出主音 Do，或辨别正格 / 半 / 阻碍 / 变格终止",
   },
   {
     kind: "modulation",
     category: "tonality",
-    name: "3. 转调听辨",
+    name: "4. 转调听辨",
     shortDesc: "听出是否转调及方向（升半音、升全音、属调、关系/平行大小调）",
   },
   {
     kind: "modal_ear",
     category: "modes",
-    name: "4. 七种同主音调式 + Drone",
+    name: "5. 七种同主音调式 + Drone",
     shortDesc: "在持续主音上分辨 Ionian 至 Locrian 及和声小调色彩",
   },
   {
     kind: "melodic_dictation",
     category: "melody",
-    name: "5. 首调旋律听写",
+    name: "6. 首调旋律听写",
     shortDesc: "听写 4–8 音短旋律（支持五声音阶到完整自然音阶与变速）",
   },
   {
     kind: "melody_over_chords",
     category: "melody",
-    name: "6. 和声背景下的旋律扒谱",
+    name: "7. 和声背景下的旋律扒谱",
     shortDesc: "带伴奏和弦听主旋律，支持旋律 / 和弦 / 低音分轨开关",
   },
   {
     kind: "bass_line",
     category: "harmony",
-    name: "7. 低音线与转位听写",
+    name: "8. 低音线与转位听写",
     shortDesc: "抓取根音走向与斜杠转位低音（如 1-7-6-4、1-3-4-5）",
   },
   {
     kind: "reharmonization",
     category: "harmony",
-    name: "8. 同旋律不同配和声对比",
+    name: "9. 同旋律不同配和声对比",
     shortDesc: "固定同一高音旋律，对比不同和弦与低音带来的情绪变化",
   },
   {
     kind: "chord_quality",
     category: "harmony",
-    name: "9. 和弦性质与色彩音盲听",
+    name: "10. 和弦性质与色彩音盲听",
     shortDesc: "三和弦、sus、七和弦、dim7、m7b5、add9（支持柱式/琶音）",
   },
 ];
@@ -99,6 +112,8 @@ export function generateEarExercise(
   switch (kind) {
     case "scale_degree":
       return generateScaleDegreeExercise(options.key, options.difficulty);
+    case "interval":
+      return generateIntervalExercise(options.key, options.difficulty, options.intervalMode);
     case "tonic_cadence":
       return generateTonicCadenceExercise(options.key, options.difficulty, options.submode);
     case "modulation":

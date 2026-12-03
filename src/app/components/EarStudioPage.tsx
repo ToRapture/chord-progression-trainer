@@ -11,6 +11,7 @@ import {
   EarExercise,
   EarExerciseCategory,
   EarExerciseKind,
+  IntervalPresentationMode,
   buildScaleReferenceNotes,
   degreeToMidi,
   generateEarExercise,
@@ -42,6 +43,7 @@ export function EarStudioPage({
   const [difficulty, setDifficulty] = useState<number>(2);
   const [speed, setSpeed] = useState<number>(1.0);
   const [submode, setSubmode] = useState<"mixed" | "find_tonic" | "cadence">("mixed");
+  const [intervalMode, setIntervalMode] = useState<IntervalPresentationMode>("mixed");
 
   const [droneEnabled, setDroneEnabled] = useState<boolean>(false);
   const [stemMix, setStemMix] = useState<StemMix>("all");
@@ -158,9 +160,10 @@ export function EarStudioPage({
       key: keyToUse,
       difficulty,
       submode,
+      intervalMode,
     });
     setExercise(ex);
-  }, [clearTimer, difficulty, kind, mode, selectedKey.tonic, submode]);
+  }, [clearTimer, difficulty, intervalMode, kind, mode, selectedKey.tonic, submode]);
 
   const handlePlayExercise = useCallback(async () => {
     if (!exercise) return;
@@ -285,7 +288,7 @@ export function EarStudioPage({
       {/* 类别与训练模式选择 */}
       <div className="panel">
         <div className="panel-header-row">
-          <div className="panel-title">视唱练耳工坊（4 大类 / 10 项训练）</div>
+          <div className="panel-title">视唱练耳工坊（4 大类 / 11 项训练）</div>
           <div className="score-display">
             <span>
               工坊得分：<span className="score-value">{score.correct}</span>/{score.total}
@@ -327,7 +330,7 @@ export function EarStudioPage({
               className="studio-kind-card studio-link-card"
               onClick={onJumpToTrainerTexture}
             >
-              <div className="studio-kind-title">10. 伴奏织体扒和声 ↗</div>
+              <div className="studio-kind-title">11. 伴奏织体扒和声 ↗</div>
               <div className="studio-kind-desc">
                 前往「和弦进行」页，使用柱式、流行切分、琶音、扫弦进行实战听辨
               </div>
@@ -398,6 +401,21 @@ export function EarStudioPage({
               <option value="electric_piano">电钢</option>
             </select>
           </div>
+          {kind === "interval" && (
+            <div className="control-group">
+              <label>音程形式</label>
+              <select
+                value={intervalMode}
+                onChange={(e) => setIntervalMode(e.target.value as IntervalPresentationMode)}
+              >
+                <option value="mixed">混合随机（和声 + 旋律）</option>
+                <option value="harmonic">和声音程（同时发声）</option>
+                <option value="melodic">旋律音程（上下行随机）</option>
+                <option value="melodic_asc">旋律音程（上行）</option>
+                <option value="melodic_desc">旋律音程（下行）</option>
+              </select>
+            </div>
+          )}
           {kind === "tonic_cadence" && (
             <div className="control-group">
               <label>子模式</label>
@@ -413,7 +431,7 @@ export function EarStudioPage({
               </select>
             </div>
           )}
-          {(kind === "modal_ear" || kind === "scale_degree") && (
+          {(kind === "modal_ear" || kind === "scale_degree" || kind === "interval") && (
             <div className="control-group">
               <label>主音持续音 (Drone)</label>
               <label className="checkbox-label">
@@ -528,7 +546,7 @@ export function EarStudioPage({
             <div className="panel-title">作答区</div>
 
             {exercise.inputMode === "choice" && exercise.choices && (
-              <div className="choice-list">
+              <div className={`choice-list${exercise.kind === "interval" ? " choice-grid" : ""}`}>
                 {exercise.choices.map((choice) => {
                   let cls = "choice-item";
                   if (selectedChoiceId === choice.id) cls += " selected";
@@ -545,7 +563,7 @@ export function EarStudioPage({
                       <div className="choice-label">
                         <strong>{choice.label}</strong>
                         {choice.sublabel && (
-                          <span style={{ marginLeft: "0.6rem", color: "var(--text-dim)", fontSize: "0.82rem" }}>
+                          <span className="choice-sublabel">
                             {choice.sublabel}
                           </span>
                         )}

@@ -9,8 +9,8 @@ describe("Ear Training - Melody & Harmony Engines", () => {
   const majorKey = { tonic: "C", mode: "major" as const };
   const minorKey = { tonic: "A", mode: "minor" as const };
 
-  it("exposes all 9 studio exercises across 4 categories", () => {
-    expect(EAR_TRAINING_CATALOG).toHaveLength(9);
+  it("exposes all 10 studio exercises across 4 categories", () => {
+    expect(EAR_TRAINING_CATALOG).toHaveLength(10);
   });
 
   it("generates melodic dictation with increasing length by difficulty and grades sequences", () => {

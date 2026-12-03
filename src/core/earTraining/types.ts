@@ -5,6 +5,7 @@ export type EarExerciseCategory = "tonality" | "modes" | "melody" | "harmony";
 
 export type EarExerciseKind =
   | "scale_degree"
+  | "interval"
   | "tonic_cadence"
   | "modulation"
   | "modal_ear"
@@ -13,6 +14,13 @@ export type EarExerciseKind =
   | "bass_line"
   | "reharmonization"
   | "chord_quality";
+
+export type IntervalPresentationMode =
+  | "mixed"
+  | "harmonic"
+  | "melodic"
+  | "melodic_asc"
+  | "melodic_desc";
 
 export type EarAnswerInputMode =
   | "choice"
@@ -66,4 +74,5 @@ export interface EarExerciseOptions {
   key: MusicalKey;
   difficulty: number;
   submode?: "mixed" | "find_tonic" | "cadence";
+  intervalMode?: IntervalPresentationMode;
 }
