@@ -32,6 +32,7 @@ export {
 } from "./intervalExercises";
 export { gradeDegreeSequence } from "./melodyExercises";
 export type { SequenceGradeResult } from "./melodyExercises";
+export { prependTonicChordAnchor } from "./harmonyExercises";
 
 export interface EarCatalogEntry {
   kind: EarExerciseKind;
@@ -106,7 +107,7 @@ export const EAR_TRAINING_CATALOG: EarCatalogEntry[] = [
     kind: "chord_quality",
     category: "harmony",
     name: "10. 和弦性质与色彩音盲听",
-    shortDesc: "三和弦、sus、七和弦、dim7、m7b5、add9（支持柱式/琶音）",
+    shortDesc: "在所选调性内辨别调内与借用色彩和弦（三和弦、sus、七和弦、dim7、m7b5、add9，支持柱式/琶音）",
   },
 ];
 

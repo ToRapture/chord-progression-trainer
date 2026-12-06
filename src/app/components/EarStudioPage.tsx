@@ -17,6 +17,7 @@ import {
   degreeToMidi,
   generateEarExercise,
   gradeDegreeSequence,
+  prependTonicChordAnchor,
   updateIntervalExercisePresentation,
 } from "../../core/earTraining/index";
 import {
@@ -50,6 +51,7 @@ export function EarStudioPage({
   const [droneEnabled, setDroneEnabled] = useState<boolean>(false);
   const [stemMix, setStemMix] = useState<StemMix>("all");
   const [arpeggioMode, setArpeggioMode] = useState<boolean>(false);
+  const [chordContextAnchor, setChordContextAnchor] = useState<boolean>(true);
 
   const [exercise, setExercise] = useState<EarExercise | null>(null);
   const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
@@ -186,18 +188,23 @@ export function EarStudioPage({
 
   const handlePlayExercise = useCallback(async () => {
     if (!exercise) return;
-    const notesToPlay =
+    const baseNotes =
       exercise.supportsArpeggio && arpeggioMode && exercise.arpeggioNotes
         ? exercise.arpeggioNotes
         : exercise.supportsArpeggio && !arpeggioMode && exercise.blockNotes
         ? exercise.blockNotes
         : exercise.notes;
 
+    const notesToPlay =
+      exercise.kind === "chord_quality" && chordContextAnchor
+        ? prependTonicChordAnchor(exercise.key, baseNotes)
+        : baseNotes;
+
     await playNotesWithOptions(notesToPlay, {
       drone: exercise.droneNotes,
       mutedTracks: getMutedTracks(),
     });
-  }, [arpeggioMode, exercise, getMutedTracks, playNotesWithOptions]);
+  }, [arpeggioMode, chordContextAnchor, exercise, getMutedTracks, playNotesWithOptions]);
 
   const handlePlayReference = useCallback(async () => {
     if (!exercise?.referenceNotes) return;
@@ -458,7 +465,10 @@ export function EarStudioPage({
               </select>
             </div>
           )}
-          {(kind === "modal_ear" || kind === "scale_degree" || kind === "interval") && (
+          {(kind === "modal_ear" ||
+            kind === "scale_degree" ||
+            kind === "interval" ||
+            kind === "chord_quality") && (
             <div className="control-group">
               <label>主音持续音 (Drone)</label>
               <label className="checkbox-label">
@@ -534,6 +544,26 @@ export function EarStudioPage({
               </div>
             )}
 
+            {exercise.kind === "chord_quality" && (
+              <div className="stem-mixer">
+                <span className="stem-label">调性语境：</span>
+                <button
+                  type="button"
+                  className={`toggle-btn ${chordContextAnchor ? "active" : ""}`}
+                  onClick={() => setChordContextAnchor(true)}
+                >
+                  先播主和弦定调
+                </button>
+                <button
+                  type="button"
+                  className={`toggle-btn ${!chordContextAnchor ? "active" : ""}`}
+                  onClick={() => setChordContextAnchor(false)}
+                >
+                  仅目标和弦
+                </button>
+              </div>
+            )}
+
             <div className="progression-actions">
               <button
                 type="button"
@@ -563,17 +593,16 @@ export function EarStudioPage({
                   </button>
                 </>
               )}
-              {exercise.inputMode !== "piano_key" &&
-                exercise.kind !== "chord_quality" && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={handlePlayTonic}
-                    disabled={isPlaying}
-                  >
-                    播放主音
-                  </button>
-                )}
+              {exercise.inputMode !== "piano_key" && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={handlePlayTonic}
+                  disabled={isPlaying}
+                >
+                  播放主音
+                </button>
+              )}
               <button type="button" className="btn btn-danger" onClick={handleStop}>
                 停止
               </button>

@@ -1,8 +1,11 @@
 import { describe, it, expect } from "vitest";
+import * as Tonal from "tonal";
+import { SUPPORTED_KEYS } from "../core/harmony/keys";
 import {
   EAR_TRAINING_CATALOG,
   generateEarExercise,
   gradeDegreeSequence,
+  prependTonicChordAnchor,
 } from "../core/earTraining/index";
 
 describe("Ear Training - Melody & Harmony Engines", () => {
@@ -84,6 +87,80 @@ describe("Ear Training - Melody & Harmony Engines", () => {
           );
         }
       }
+    }
+  });
+
+  it("grounds chord quality exercises in the selected key across all supported keys and difficulties", () => {
+    for (const key of SUPPORTED_KEYS) {
+      const naturalScale =
+        key.mode === "major"
+          ? (Tonal.Key.majorKey(key.tonic).scale as readonly string[])
+          : (Tonal.Key.minorKey(key.tonic).natural.scale as readonly string[]);
+      const harmonicScale =
+        key.mode === "minor"
+          ? (Tonal.Key.minorKey(key.tonic).harmonic.scale as readonly string[])
+          : [];
+
+      const naturalChromas = new Set(naturalScale.map((n) => Tonal.Note.chroma(n)));
+      const allowedRootChromas = new Set([
+        ...naturalChromas,
+        ...harmonicScale.map((n) => Tonal.Note.chroma(n)),
+      ]);
+
+      for (const diff of [1, 2, 3, 4, 5]) {
+        const ex = generateEarExercise("chord_quality", { key, difficulty: diff });
+        expect(ex.prompt).not.toContain("孤立和弦");
+        expect(ex.referenceNotes?.length).toBeGreaterThan(0);
+        expect(ex.referenceLabel).toBeTruthy();
+        expect(ex.droneNotes?.length).toBe(1);
+        expect(ex.comparisonClips?.length).toBe(1);
+
+        const meta = ex.metadata as {
+          roman?: string;
+          rootName?: string;
+          rootMidi?: number;
+          isDiatonic?: boolean;
+          contextNote?: string;
+        };
+        expect(meta).toBeDefined();
+        expect(typeof meta.roman).toBe("string");
+        expect(typeof meta.rootName).toBe("string");
+        expect(typeof meta.rootMidi).toBe("number");
+        expect(allowedRootChromas.has(meta.rootMidi! % 12)).toBe(true);
+
+        if (meta.isDiatonic) {
+          for (const note of ex.blockNotes!) {
+            expect(naturalChromas.has(note.midi % 12)).toBe(true);
+          }
+        } else {
+          expect(meta.contextNote).toBeTruthy();
+          expect(ex.explanation).toContain(meta.contextNote!);
+          expect(ex.explanation).toContain(meta.roman!);
+        }
+      }
+    }
+  });
+
+  it("prepends a tonic triad anchor without mutating target notes", () => {
+    for (const key of [majorKey, minorKey]) {
+      const ex = generateEarExercise("chord_quality", { key, difficulty: 2 });
+      const originalTimes = ex.blockNotes!.map((n) => n.time);
+      const anchored = prependTonicChordAnchor(key, ex.blockNotes!);
+
+      expect(ex.blockNotes!.map((n) => n.time)).toEqual(originalTimes);
+      const anchorNotes = anchored.filter((n) => n.time === 0);
+      const targetNotes = anchored.filter((n) => n.time > 0);
+
+      expect(anchorNotes).toHaveLength(3);
+      expect(targetNotes).toHaveLength(ex.blockNotes!.length);
+      expect(targetNotes.every((n) => n.time >= 1.2)).toBe(true);
+
+      const tonicChroma = Tonal.Note.chroma(key.tonic)!;
+      const expectedTriadChromas =
+        key.mode === "major"
+          ? [tonicChroma, (tonicChroma + 4) % 12, (tonicChroma + 7) % 12]
+          : [tonicChroma, (tonicChroma + 3) % 12, (tonicChroma + 7) % 12];
+      expect(anchorNotes.map((n) => n.midi % 12)).toEqual(expectedTriadChromas);
     }
   });
 });
