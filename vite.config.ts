@@ -3,5 +3,5 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
-  base: "/chord_progression_trainer/",
+  base: "/chord-progression-trainer/",
 });

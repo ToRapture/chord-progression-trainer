@@ -75,7 +75,7 @@ npm run test       # 运行测试 (104 tests)
 npm run deploy      # 构建并推送到 gh-pages 分支
 ```
 
-部署后访问 `https://torapture.github.io/chord_progression_trainer/`。如需修改部署路径，编辑 `vite.config.ts` 中的 `base` 字段。
+部署后访问 `https://torapture.github.io/chord-progression-trainer/`。如需修改部署路径，编辑 `vite.config.ts` 中的 `base` 字段。
 
 ## 技术栈
 
