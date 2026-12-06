@@ -18,7 +18,11 @@ import {
 } from "./harmonyExercises";
 
 export * from "./types";
-export { buildScaleReferenceNotes, degreeToMidi } from "./tonalityExercises";
+export {
+  buildScaleReferenceNotes,
+  buildTonicReferenceNotes,
+  degreeToMidi,
+} from "./tonalityExercises";
 export {
   DIATONIC_INTERVALS,
   findDiatonicIntervalPairs,

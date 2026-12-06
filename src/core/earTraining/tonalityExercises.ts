@@ -89,6 +89,21 @@ export function degreeToMidi(degree: string, key: MusicalKey, octave = 4): numbe
   return base + semitones;
 }
 
+export function buildTonicReferenceNotes(
+  key: MusicalKey,
+  octave = 4
+): ScheduledNote[] {
+  return [
+    {
+      midi: degreeToMidi("1", key, octave),
+      time: 0,
+      duration: 1.35,
+      velocity: 0.82,
+      track: "melody",
+    },
+  ];
+}
+
 export function buildKeyEstablishmentCadence(
   key: MusicalKey,
   stepSec = 0.92

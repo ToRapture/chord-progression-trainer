@@ -13,6 +13,7 @@ import {
   EarExerciseKind,
   IntervalPresentationMode,
   buildScaleReferenceNotes,
+  buildTonicReferenceNotes,
   degreeToMidi,
   generateEarExercise,
   gradeDegreeSequence,
@@ -206,6 +207,12 @@ export function EarStudioPage({
   const handlePlayScale = useCallback(async () => {
     if (!exercise) return;
     await playNotesWithOptions(buildScaleReferenceNotes(exercise.key));
+  }, [exercise, playNotesWithOptions]);
+
+  const handlePlayTonic = useCallback(async () => {
+    if (!exercise) return;
+    const octave = exercise.kind === "bass_line" ? 3 : 4;
+    await playNotesWithOptions(buildTonicReferenceNotes(exercise.key, octave));
   }, [exercise, playNotesWithOptions]);
 
   const handleAuditionDegree = useCallback(
@@ -556,6 +563,17 @@ export function EarStudioPage({
                   </button>
                 </>
               )}
+              {exercise.inputMode !== "piano_key" &&
+                exercise.kind !== "chord_quality" && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={handlePlayTonic}
+                    disabled={isPlaying}
+                  >
+                    播放主音
+                  </button>
+                )}
               <button type="button" className="btn btn-danger" onClick={handleStop}>
                 停止
               </button>

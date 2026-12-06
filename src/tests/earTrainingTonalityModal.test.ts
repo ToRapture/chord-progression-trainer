@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildScaleReferenceNotes,
+  buildTonicReferenceNotes,
   generateScaleDegreeExercise,
   generateTonicCadenceExercise,
   generateModulationExercise,
@@ -77,5 +78,19 @@ describe("Ear Training - Tonality & Modal Engines", () => {
 
     const aMinor = buildScaleReferenceNotes({ tonic: "A", mode: "minor" });
     expect(aMinor.map((n) => n.midi)).toEqual([57, 59, 60, 62, 64, 65, 67, 69]);
+  });
+
+  it("builds a single tonic reference note in the requested octave", () => {
+    const cMajor = buildTonicReferenceNotes({ tonic: "C", mode: "major" });
+    expect(cMajor).toHaveLength(1);
+    expect(cMajor[0]!.midi).toBe(60);
+    expect(cMajor[0]!.time).toBe(0);
+    expect(cMajor[0]!.duration).toBeGreaterThan(0);
+
+    const aMinor = buildTonicReferenceNotes({ tonic: "A", mode: "minor" });
+    expect(aMinor[0]!.midi).toBe(69);
+
+    const cBass = buildTonicReferenceNotes({ tonic: "C", mode: "major" }, 3);
+    expect(cBass[0]!.midi).toBe(48);
   });
 });
